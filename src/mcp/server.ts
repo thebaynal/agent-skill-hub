@@ -6,6 +6,17 @@ import type { AgentId } from "../core/types.js";
 
 const AgentEnum = z.enum(["claude", "codex", "antigravity"]);
 const ScopeEnum = z.enum(["global", "workspace"]);
+const CategoryEnum = z.enum([
+  "all",
+  "anti-slop",
+  "development",
+  "frontend-ui",
+  "backend-api",
+  "ai-agents",
+  "testing-security",
+  "devops-cloud",
+  "docs-workflow"
+]);
 
 function jsonResult(data: unknown, isError = false) {
   return {
@@ -36,6 +47,9 @@ export function createSkillSearchMcpServer(service: SkillSearchService): McpServ
           .enum(["all", "local", "remote", "git", "github", "registry"])
           .optional()
           .describe("Filter by source type"),
+        category: CategoryEnum.optional().describe(
+          "Filter by skill category (anti-slop, development, frontend-ui, backend-api, ai-agents, testing-security, devops-cloud, docs-workflow)"
+        ),
         agent: AgentEnum.optional().describe("Filter skills installed in a specific agent"),
         installedOnly: z.boolean().optional().describe("Only return locally installed skills"),
         syncStatus: z
@@ -45,11 +59,12 @@ export function createSkillSearchMcpServer(service: SkillSearchService): McpServ
         limit: z.number().int().min(1).max(100).optional().describe("Max results (default 15)")
       }
     },
-    async ({ query, source, agent, installedOnly, syncStatus, limit }) => {
+    async ({ query, source, category, agent, installedOnly, syncStatus, limit }) => {
       try {
         const results = await service.search({
           query,
           source,
+          category,
           agent,
           installedOnly,
           syncStatus,
@@ -61,6 +76,7 @@ export function createSkillSearchMcpServer(service: SkillSearchService): McpServ
           results: results.map(({ skill, score }) => ({
             id: skill.id,
             name: skill.name,
+            category: skill.category,
             description: skill.description,
             sourceType: skill.sourceType,
             sourceRef: skill.sourceRef,
@@ -253,6 +269,41 @@ export function createSkillSearchMcpServer(service: SkillSearchService): McpServ
         }
         const results = await service.syncAllFrom(fromAgent, toAgents, resolvedScope);
         return jsonResult({ syncedCount: results.length, results });
+      } catch (err) {
+        return jsonResult({ error: err instanceof Error ? err.message : String(err) }, true);
+      }
+    }
+  );
+
+  server.registerTool(
+    "search_github_live",
+    {
+      description:
+        "Live-search ALL public GitHub repositories and SKILL.md files (beyond locally cached catalogs) for any topic such as anti-slop, rust, playwright, or tailwind. Discovered skills can immediately be passed to audit_skill, get_skill, or install_skill.",
+      inputSchema: {
+        query: z.string().describe("Search keywords to query across GitHub"),
+        limit: z.number().int().min(1).max(30).optional().describe("Max live skills to return (default 15)")
+      }
+    },
+    async ({ query, limit }) => {
+      try {
+        const result = await service.searchGitHubLive(query, limit ?? 15);
+        return jsonResult({
+          mode: result.mode,
+          authenticated: result.authenticated,
+          warning: result.warning,
+          skillCount: result.skills.length,
+          skills: result.skills.map((s) => ({
+            id: s.id,
+            name: s.name,
+            category: s.category,
+            description: s.description,
+            sourceRef: s.sourceRef,
+            stars: s.stars,
+            hasScripts: s.hasScripts
+          })),
+          repos: result.repos
+        });
       } catch (err) {
         return jsonResult({ error: err instanceof Error ? err.message : String(err) }, true);
       }

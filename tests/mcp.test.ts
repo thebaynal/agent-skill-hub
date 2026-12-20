@@ -65,6 +65,7 @@ Inspect container exit codes and logs.
         "diff_skill",
         "install_skill",
         "sync_skills",
+        "search_github_live",
         "refresh_index"
       ])
     );

@@ -5,6 +5,7 @@ interface IndexedDoc {
   id: string;
   name: string;
   description: string;
+  category: string;
   tagsText: string;
   sourceRef: string;
   bodyExcerpt: string;
@@ -32,6 +33,7 @@ export class SkillSearchIndex {
         id: record.id,
         name: record.name,
         description: record.description,
+        category: record.category,
         tagsText: record.tags.join(" "),
         sourceRef: record.sourceRef,
         bodyExcerpt: record.bodyExcerpt
@@ -89,12 +91,13 @@ export class SkillSearchIndex {
 
 function createMiniSearchInstance(): MiniSearch<IndexedDoc> {
   return new MiniSearch<IndexedDoc>({
-    fields: ["name", "tagsText", "description", "sourceRef", "bodyExcerpt"],
+    fields: ["name", "tagsText", "category", "description", "sourceRef", "bodyExcerpt"],
     storeFields: ["id"],
     searchOptions: {
       boost: {
         name: 4,
         tagsText: 2.5,
+        category: 2,
         description: 2,
         sourceRef: 1.5,
         bodyExcerpt: 1
@@ -112,6 +115,10 @@ function matchesFilters(skill: SkillRecord, options: SearchOptions): boolean {
     } else if (skill.sourceType !== options.source) {
       return false;
     }
+  }
+
+  if (options.category && options.category !== "all") {
+    if (skill.category !== options.category) return false;
   }
 
   if (options.installedOnly && skill.syncStatus === "uninstalled") {

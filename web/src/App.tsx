@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowRightLeft,
+  ArrowUpRight,
   BarChart3,
   FolderGit2,
+  Globe,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -10,19 +12,31 @@ import {
 } from "lucide-react";
 import { api } from "./api";
 import { BrandMark } from "./components/AiLogos";
+import { GitHubExplorePanel } from "./components/GitHubExplorePanel";
 import { OverviewDashboard } from "./components/OverviewDashboard";
 import { SkillCard } from "./components/SkillCard";
 import { SkillDetailDrawer } from "./components/SkillDetailDrawer";
 import { SourcesPanel } from "./components/SourcesPanel";
 import { SyncMatrix } from "./components/SyncMatrix";
 import { TrustAuditModal } from "./components/TrustAuditModal";
-import { AGENT_META, ALL_AGENTS, type AgentId, type AgentSetupInfo, type SkillRecord, type SyncStatus } from "./types";
+import {
+  AGENT_META,
+  ALL_AGENTS,
+  ALL_CATEGORIES,
+  CATEGORY_META,
+  type AgentId,
+  type AgentSetupInfo,
+  type SkillCategory,
+  type SkillRecord,
+  type SyncStatus
+} from "./types";
 
-type ActiveView = "overview" | "catalog" | "sync" | "sources";
+type ActiveView = "overview" | "catalog" | "github" | "sync" | "sources";
 
 const VIEW_TITLES: Record<ActiveView, string> = {
   overview: "General overview",
   catalog: "Skill catalog",
+  github: "GitHub global search",
   sync: "Agent sync matrix",
   sources: "Sources & MCP"
 };
@@ -30,13 +44,16 @@ const VIEW_TITLES: Record<ActiveView, string> = {
 export function App() {
   const [view, setView] = useState<ActiveView>("overview");
   const [query, setQuery] = useState("");
+  const [githubLiveQuery, setGithubLiveQuery] = useState("anti-slop");
   const [sourceFilter, setSourceFilter] = useState<string>("all");
+  const [categoryFilter, setCategoryFilter] = useState<SkillCategory | "all">("all");
   const [agentFilter, setAgentFilter] = useState<string>("");
   const [installedOnly, setInstalledOnly] = useState(false);
   const [syncFilter, setSyncFilter] = useState<SyncStatus | "">("");
 
   const [skills, setSkills] = useState<SkillRecord[]>([]);
   const [allSkills, setAllSkills] = useState<SkillRecord[]>([]);
+  const [categoryCounts, setCategoryCounts] = useState<Partial<Record<SkillCategory, number>>>({});
   const [setupInfo, setSetupInfo] = useState<AgentSetupInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -62,6 +79,7 @@ export function App() {
         api.searchSkills({
           q: query,
           source: sourceFilter,
+          category: categoryFilter,
           agent: agentFilter || undefined,
           installedOnly,
           syncStatus: syncFilter
@@ -73,6 +91,7 @@ export function App() {
       const nextAll = unfiltered.results.map((r) => r.skill);
       setSkills(nextFiltered);
       setAllSkills(nextAll);
+      if (unfiltered.categoryCounts) setCategoryCounts(unfiltered.categoryCounts);
       setSetupInfo(setup.agents);
       setSelectedSkill((prev) => (prev ? nextAll.find((s) => s.id === prev.id) ?? prev : null));
     } catch (err) {
@@ -80,7 +99,7 @@ export function App() {
     } finally {
       setLoading(false);
     }
-  }, [query, sourceFilter, agentFilter, installedOnly, syncFilter, notify]);
+  }, [query, sourceFilter, categoryFilter, agentFilter, installedOnly, syncFilter, notify]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -113,12 +132,18 @@ export function App() {
     }
   }
 
-  function handleOpenCatalogWithFilter(filter?: { source?: string; agent?: AgentId }) {
+  function handleOpenCatalogWithFilter(filter?: { source?: string; agent?: AgentId; category?: SkillCategory }) {
     setSourceFilter(filter?.source ?? "all");
+    setCategoryFilter(filter?.category ?? "all");
     setAgentFilter(filter?.agent ?? "");
     setInstalledOnly(false);
     setSyncFilter("");
     setView("catalog");
+  }
+
+  function handleSearchAllGitHub(q: string) {
+    setGithubLiveQuery(q.trim() || "anti-slop");
+    setView("github");
   }
 
   const divergedCount = allSkills.filter((s) => s.sourceType === "local" && s.syncStatus === "diverged").length;
@@ -127,6 +152,7 @@ export function App() {
   const railItems: Array<{ id: ActiveView; label: string; icon: typeof BarChart3; badge?: number }> = [
     { id: "overview", label: "General overview", icon: BarChart3 },
     { id: "catalog", label: "Skill catalog", icon: Search },
+    { id: "github", label: "Search all of GitHub", icon: Globe },
     { id: "sync", label: "Agent sync & diff", icon: ArrowRightLeft, badge: divergedCount || undefined },
     { id: "sources", label: "Sources & MCP setup", icon: FolderGit2 }
   ];
@@ -134,7 +160,7 @@ export function App() {
   return (
     <div className="min-h-screen p-3 sm:p-5 lg:p-6">
       <div className="ceramic-shell mx-auto min-h-[calc(100vh-3rem)] max-w-[1400px] rounded-[28px] border border-white/80 p-4 sm:p-6">
-        {/* TOP HEADER BAR (Matches reference: Logo + Title | Inline Search | Action Pills + Profile/Status) */}
+        {/* TOP HEADER BAR */}
         <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <button
@@ -159,7 +185,7 @@ export function App() {
                   setView("catalog");
                 }
               }}
-              placeholder='Search skills, repos, or agents... ("/")'
+              placeholder='Search skills, anti-slop, or repos... ("/")'
               className="w-full rounded-xl bg-transparent py-2 pl-10 pr-4 text-sm text-[#14161a] placeholder:text-[#868c99] transition focus:bg-white/80 focus:shadow-xs focus:outline-none"
             />
           </div>
@@ -248,88 +274,140 @@ export function App() {
               />
             ) : view === "catalog" ? (
               <div className="space-y-4">
-                {/* Filter Strip */}
-                <div className="ceramic-card flex flex-wrap items-center gap-2 rounded-[20px] p-3.5 text-xs">
-                  <span className="inline-flex items-center gap-1 font-semibold text-[#5c6473]">
-                    <SlidersHorizontal className="h-3.5 w-3.5" />
-                    Source:
-                  </span>
-                  {[
-                    { id: "all", label: "All" },
-                    { id: "local", label: "Local" },
-                    { id: "git", label: "Team Git" },
-                    { id: "github", label: "GitHub" },
-                    { id: "registry", label: "Registry" }
-                  ].map((opt) => (
+                {/* Category Tabs + Filter Strip */}
+                <div className="ceramic-card space-y-3 rounded-[20px] p-4">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
-                      key={opt.id}
-                      onClick={() => setSourceFilter(opt.id)}
-                      className={`rounded-xl px-3 py-1.5 font-semibold transition ${
-                        sourceFilter === opt.id
-                          ? "bg-[#14161a] text-white"
-                          : "border border-black/8 bg-white text-[#4b5563] hover:text-[#14161a]"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-
-                  <span className="ml-2 font-semibold text-[#5c6473]">Agent:</span>
-                  <button
-                    onClick={() => setAgentFilter("")}
-                    className={`rounded-xl px-2.5 py-1.5 font-semibold ${
-                      agentFilter === ""
-                        ? "bg-[#6e7bf2] text-white"
-                        : "border border-black/8 bg-white text-[#4b5563] hover:text-[#14161a]"
-                    }`}
-                  >
-                    Any
-                  </button>
-                  {ALL_AGENTS.map((a) => (
-                    <button
-                      key={a}
-                      onClick={() => setAgentFilter(agentFilter === a ? "" : a)}
-                      className={`rounded-xl border px-2.5 py-1.5 font-semibold transition ${
-                        agentFilter === a
-                          ? AGENT_META[a].badgeClass
+                      onClick={() => setCategoryFilter("all")}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                        categoryFilter === "all"
+                          ? "border-[#14161a] bg-[#14161a] text-white"
                           : "border-black/8 bg-white text-[#4b5563] hover:text-[#14161a]"
                       }`}
                     >
-                      {AGENT_META[a].short}
+                      All Categories
+                      <span className="font-mono text-[10px] opacity-75">{allSkills.length}</span>
                     </button>
-                  ))}
+                    {ALL_CATEGORIES.map((cat) => {
+                      const meta = CATEGORY_META[cat];
+                      const count = categoryCounts[cat] ?? 0;
+                      const active = categoryFilter === cat;
+                      return (
+                        <button
+                          key={cat}
+                          onClick={() => setCategoryFilter(active ? "all" : cat)}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                            active
+                              ? `${meta.pillClass} ring-2 ring-black/10`
+                              : "border-black/8 bg-white text-[#4b5563] hover:text-[#14161a]"
+                          }`}
+                        >
+                          <span>{meta.label}</span>
+                          <span className="font-mono text-[10px] opacity-70">{count}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
 
-                  <label className="ml-auto flex cursor-pointer items-center gap-1.5 font-medium text-[#374151]">
-                    <input
-                      type="checkbox"
-                      checked={installedOnly}
-                      onChange={(e) => setInstalledOnly(e.target.checked)}
-                      className="rounded border-black/20"
-                    />
-                    Installed only
-                  </label>
+                  <div className="flex flex-wrap items-center gap-2 border-t border-black/[0.06] pt-3 text-xs">
+                    <span className="inline-flex items-center gap-1 font-semibold text-[#5c6473]">
+                      <SlidersHorizontal className="h-3.5 w-3.5" />
+                      Source:
+                    </span>
+                    {[
+                      { id: "all", label: "All" },
+                      { id: "local", label: "Local" },
+                      { id: "git", label: "Team Git" },
+                      { id: "github", label: "GitHub" },
+                      { id: "registry", label: "Registry" }
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        onClick={() => setSourceFilter(opt.id)}
+                        className={`rounded-xl px-2.5 py-1 font-semibold transition ${
+                          sourceFilter === opt.id
+                            ? "bg-[#14161a] text-white"
+                            : "border border-black/8 bg-white text-[#4b5563] hover:text-[#14161a]"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
 
-                  <button
-                    onClick={() => setSyncFilter(syncFilter === "diverged" ? "" : "diverged")}
-                    className={`rounded-xl border px-2.5 py-1.5 font-semibold ${
-                      syncFilter === "diverged"
-                        ? "border-[#f59e0b]/45 bg-[#f59e0b]/18 text-[#b45309]"
-                        : "border-black/8 bg-white text-[#4b5563] hover:text-[#14161a]"
-                    }`}
-                  >
-                    Diverged only
-                  </button>
+                    <span className="ml-1 font-semibold text-[#5c6473]">Agent:</span>
+                    <button
+                      onClick={() => setAgentFilter("")}
+                      className={`rounded-xl px-2.5 py-1 font-semibold ${
+                        agentFilter === ""
+                          ? "bg-[#6e7bf2] text-white"
+                          : "border border-black/8 bg-white text-[#4b5563] hover:text-[#14161a]"
+                      }`}
+                    >
+                      Any
+                    </button>
+                    {ALL_AGENTS.map((a) => (
+                      <button
+                        key={a}
+                        onClick={() => setAgentFilter(agentFilter === a ? "" : a)}
+                        className={`rounded-xl border px-2.5 py-1 font-semibold transition ${
+                          agentFilter === a
+                            ? AGENT_META[a].badgeClass
+                            : "border-black/8 bg-white text-[#4b5563] hover:text-[#14161a]"
+                        }`}
+                      >
+                        {AGENT_META[a].short}
+                      </button>
+                    ))}
+
+                    <label className="ml-auto flex cursor-pointer items-center gap-1.5 font-medium text-[#374151]">
+                      <input
+                        type="checkbox"
+                        checked={installedOnly}
+                        onChange={(e) => setInstalledOnly(e.target.checked)}
+                        className="rounded border-black/20"
+                      />
+                      Installed only
+                    </label>
+
+                    <button
+                      onClick={() => setSyncFilter(syncFilter === "diverged" ? "" : "diverged")}
+                      className={`rounded-xl border px-2.5 py-1 font-semibold ${
+                        syncFilter === "diverged"
+                          ? "border-[#f59e0b]/45 bg-[#f59e0b]/18 text-[#b45309]"
+                          : "border-black/8 bg-white text-[#4b5563] hover:text-[#14161a]"
+                      }`}
+                    >
+                      Diverged
+                    </button>
+
+                    <button
+                      onClick={() =>
+                        handleSearchAllGitHub(query || (categoryFilter === "anti-slop" ? "anti-slop" : ""))
+                      }
+                      className="inline-flex items-center gap-1 rounded-xl bg-[#6e7bf2] px-3 py-1 font-semibold text-white transition hover:bg-[#5865e8]"
+                    >
+                      <Globe className="h-3.5 w-3.5" />
+                      {query ? `Search GitHub for "${query}"` : "Search all of GitHub"}
+                      <ArrowUpRight className="h-3 w-3" />
+                    </button>
+                  </div>
                 </div>
 
                 {loading ? (
                   <div className="py-12 text-center text-sm text-[#5c6473]">Searching skills...</div>
                 ) : skills.length === 0 ? (
                   <div className="ceramic-card rounded-[20px] p-12 text-center">
-                    <p className="text-sm font-semibold text-[#14161a]">No matching skills found.</p>
+                    <p className="text-sm font-semibold text-[#14161a]">No matching skills in your local catalog.</p>
                     <p className="mt-1 text-xs text-[#6b7280]">
-                      Click the refresh icon in the top bar to index remote GitHub & team Git catalogs, or clear active
-                      filters.
+                      Try searching all public GitHub skill repositories live, or sync your remote catalogs.
                     </p>
+                    <button
+                      onClick={() => handleSearchAllGitHub(query || "agent-skills")}
+                      className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#14161a] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2a2f3a]"
+                    >
+                      <Globe className="h-3.5 w-3.5" />
+                      Search All of GitHub for "{query || "agent-skills"}"
+                    </button>
                   </div>
                 ) : (
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -347,6 +425,17 @@ export function App() {
                   </div>
                 )}
               </div>
+            ) : view === "github" ? (
+              <GitHubExplorePanel
+                initialQuery={githubLiveQuery}
+                onInspect={(s, tab = "preview") => {
+                  setSelectedSkill(s);
+                  setDrawerTab(tab);
+                }}
+                onInstallClick={(s) => setInstallModalSkill(s)}
+                onRepoTracked={fetchSkills}
+                onNotify={notify}
+              />
             ) : view === "sync" ? (
               <SyncMatrix
                 skills={allSkills}

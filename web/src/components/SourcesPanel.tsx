@@ -12,7 +12,7 @@ import {
   Wrench
 } from "lucide-react";
 import { api } from "../api";
-import { AGENT_META, type AgentId, type AgentSetupInfo, type AppConfig } from "../types";
+import { AGENT_META, type AgentId, type AgentSetupInfo, type AppConfig, type RecommendedRepoPack } from "../types";
 import { AgentLogo } from "./AiLogos";
 
 interface SourcesPanelProps {
@@ -23,6 +23,8 @@ interface SourcesPanelProps {
 export function SourcesPanel({ onRefreshed, onNotify }: SourcesPanelProps) {
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [setupInfo, setSetupInfo] = useState<AgentSetupInfo[]>([]);
+  const [recommendedPacks, setRecommendedPacks] = useState<RecommendedRepoPack[]>([]);
+  const [trackingPack, setTrackingPack] = useState<string | null>(null);
   const [githubInput, setGithubInput] = useState("");
   const [gitUrl, setGitUrl] = useState("");
   const [gitName, setGitName] = useState("");
@@ -36,11 +38,30 @@ export function SourcesPanel({ onRefreshed, onNotify }: SourcesPanelProps) {
 
   async function loadAll() {
     try {
-      const [cfg, setup] = await Promise.all([api.getSources(), api.getSetupStatus()]);
+      const [cfg, setup, rec] = await Promise.all([
+        api.getSources(),
+        api.getSetupStatus(),
+        api.getRecommendedPacks()
+      ]);
       setConfig(cfg);
       setSetupInfo(setup.agents);
+      setRecommendedPacks(rec.packs);
     } catch (err) {
       onNotify(err instanceof Error ? err.message : String(err), "error");
+    }
+  }
+
+  async function handleTrackPack(repo: string) {
+    setTrackingPack(repo);
+    try {
+      const res = await api.trackAndIndexGitHubRepo(repo);
+      onNotify(`Added & indexed "${repo}" (${res.summary.totalCount} total skills).`);
+      await loadAll();
+      await onRefreshed();
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : String(err), "error");
+    } finally {
+      setTrackingPack(null);
     }
   }
 
@@ -399,6 +420,60 @@ export function SourcesPanel({ onRefreshed, onNotify }: SourcesPanelProps) {
           </div>
         </div>
       </section>
+
+      {/* Recommended Dev & Anti-AI Slop Packs */}
+      {recommendedPacks.length > 0 && (
+        <section className="space-y-3">
+          <div>
+            <h2 className="text-base font-bold text-[#14161a]">Recommended Developer & Anti-AI Slop Packs</h2>
+            <p className="text-xs text-[#5c6473]">
+              One-click add & index curated public skill repositories (including 300+ skill mega-packs).
+            </p>
+          </div>
+          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {recommendedPacks.map((pack) => (
+              <div key={pack.repo} className="ceramic-card flex flex-col justify-between rounded-2xl p-4">
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="text-xs font-bold text-[#14161a]">{pack.label}</div>
+                    <span className="shrink-0 rounded-full border border-black/8 bg-white px-2 py-0.5 text-[10px] font-semibold text-[#5c6473]">
+                      {pack.category}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 font-mono text-[11px] text-[#4956d4]">{pack.repo}</div>
+                  <p className="mt-1.5 text-xs text-[#5c6473]">{pack.description}</p>
+                </div>
+
+                <div className="mt-3">
+                  <button
+                    disabled={pack.tracked || trackingPack === pack.repo}
+                    onClick={() => void handleTrackPack(pack.repo)}
+                    className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                      pack.tracked
+                        ? "border border-emerald-600/25 bg-emerald-500/12 text-emerald-700"
+                        : "bg-[#14161a] text-white hover:bg-[#2a2f3a] disabled:opacity-50"
+                    }`}
+                  >
+                    {pack.tracked ? (
+                      <>
+                        <Check className="h-3.5 w-3.5" />
+                        Tracked
+                      </>
+                    ) : trackingPack === pack.repo ? (
+                      "Adding & Indexing..."
+                    ) : (
+                      <>
+                        <Plus className="h-3.5 w-3.5" />
+                        Add & Index Pack
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

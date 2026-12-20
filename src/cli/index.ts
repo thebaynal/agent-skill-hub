@@ -54,6 +54,7 @@ program
   .command("search")
   .argument("[query]", "Search keywords", "")
   .option("-s, --source <type>", "Filter source: all|local|remote|git|github|registry", "all")
+  .option("-c, --category <category>", "Filter category: anti-slop|development|frontend-ui|backend-api|ai-agents|testing-security|devops-cloud|docs-workflow")
   .option("-a, --agent <agent>", "Filter installed in agent: claude|codex|antigravity")
   .option("--installed", "Show only installed skills", false)
   .option("--diverged", "Show only diverged cross-agent skills", false)
@@ -63,6 +64,7 @@ program
     const results = await service.search({
       query,
       source: opts.source,
+      category: opts.category,
       agent: opts.agent,
       installedOnly: Boolean(opts.installed),
       syncStatus: opts.diverged ? "diverged" : undefined,
@@ -75,13 +77,14 @@ program
     }
 
     if (results.length === 0) {
-      console.log("No matching skills found. Try `skill-search refresh --remote` to index remote catalogs.");
+      console.log("No matching skills found. Try `skill-search refresh --remote` or `skill-search github <query>`.");
       return;
     }
 
     for (const { skill } of results) {
       const agents = formatAgentsSummary(skill.installs);
       const flags = [
+        skill.category.toUpperCase(),
         skill.sourceType.toUpperCase(),
         skill.syncStatus !== "uninstalled" ? skill.syncStatus.toUpperCase() : null,
         skill.hasScripts ? "SCRIPTS" : null
@@ -91,6 +94,32 @@ program
       console.log(`${skill.id}  [${flags}]`);
       console.log(`  ${skill.description}`);
       console.log(`  Agents: ${agents}  Source: ${skill.sourceRef}`);
+    }
+  });
+
+program
+  .command("github")
+  .description("Live-search ALL public GitHub repositories & SKILL.md files")
+  .argument("<query>", "Search query")
+  .option("-n, --limit <n>", "Max results", "15")
+  .option("--json", "Output JSON", false)
+  .action(async (query, opts) => {
+    const res = await service.searchGitHubLive(query, Number.parseInt(opts.limit, 10) || 15);
+    if (opts.json) {
+      console.log(JSON.stringify(res, null, 2));
+      return;
+    }
+    if (res.warning) console.log(`Note: ${res.warning}\n`);
+    console.log(`Found ${res.skills.length} skill(s) across ${res.repos.length} GitHub repo(s):`);
+    for (const s of res.skills) {
+      console.log(`  ${s.id}  [${s.category}]`);
+      console.log(`    ${s.description}`);
+    }
+    if (res.repos.length > 0) {
+      console.log("\nMatching Repositories:");
+      for (const r of res.repos) {
+        console.log(`  ★ ${String(r.stars).padStart(6)}  ${r.repo}${r.tracked ? " [TRACKED]" : ""} — ${r.description}`);
+      }
     }
   });
 

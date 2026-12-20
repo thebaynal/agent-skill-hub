@@ -1,4 +1,5 @@
 import { slugifySkillName } from "../agents.js";
+import { categorizeSkill } from "../categories.js";
 import { parseSkillMarkdown } from "../parser.js";
 import type { SkillRecord } from "../types.js";
 import { createEmptyInstalls } from "./local.js";
@@ -67,24 +68,29 @@ export async function fetchGitHubRepoSkills(
     throw new Error(`Invalid GitHub repo "${repo}"`);
   }
 
-  // Resolve default branch (fallback to "main")
-  let defaultBranch = "main";
-  try {
+  // Use GitHub HEAD tree endpoint directly (1 API call instead of 2)
+  let defaultBranch = "HEAD";
+  let treeResp = await fetch(
+    `https://api.github.com/repos/${owner}/${repoName}/git/trees/HEAD?recursive=1`,
+    { headers: getAuthHeaders(previousEtag) }
+  );
+
+  if (treeResp.status === 404) {
+    // Fallback to querying default_branch explicitly
     const repoResp = await fetch(`https://api.github.com/repos/${owner}/${repoName}`, {
       headers: getAuthHeaders()
     });
     if (repoResp.ok) {
       const repoData = (await repoResp.json()) as GitHubRepoResponse;
       if (repoData.default_branch) defaultBranch = repoData.default_branch;
+    } else {
+      defaultBranch = "main";
     }
-  } catch {
-    // fallback to main
+    treeResp = await fetch(
+      `https://api.github.com/repos/${owner}/${repoName}/git/trees/${encodeURIComponent(defaultBranch)}?recursive=1`,
+      { headers: getAuthHeaders(previousEtag) }
+    );
   }
-
-  const treeUrl = `https://api.github.com/repos/${owner}/${repoName}/git/trees/${encodeURIComponent(defaultBranch)}?recursive=1`;
-  const treeResp = await fetch(treeUrl, {
-    headers: getAuthHeaders(previousEtag)
-  });
 
   if (treeResp.status === 304) {
     return { skills: [], etag: previousEtag, notModified: true };
@@ -151,7 +157,15 @@ export async function fetchGitHubRepoSkills(
       rawBaseUrl,
       frontmatter: { ...parsed.frontmatter, name: skillName },
       bodyExcerpt: parsed.bodyExcerpt,
+      category: categorizeSkill({
+        name: skillName,
+        description: parsed.frontmatter.description,
+        tags: parsed.tags,
+        sourceRef: repo,
+        bodyExcerpt: parsed.bodyExcerpt
+      }),
       tags: parsed.tags,
+      repoUrl: `https://github.com/${owner}/${repoName}`,
       files,
       hasScripts: files.some((f) => f.startsWith("scripts/")),
       hasReferences: files.some((f) => f.startsWith("references/")),

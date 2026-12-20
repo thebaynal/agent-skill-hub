@@ -2,16 +2,98 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { AppConfig, CacheFile, GitRepoSource, RegistrySource, RuntimeContext } from "./types.js";
 
+export const LEGACY_DEFAULT_REPOS = [
+  "anthropics/skills",
+  "openai/skills",
+  "vercel-labs/agent-skills"
+];
+
 export const DEFAULT_CONFIG: AppConfig = {
   githubRepos: [
     "anthropics/skills",
     "openai/skills",
-    "vercel-labs/agent-skills"
+    "vercel-labs/agent-skills",
+    "obra/superpowers",
+    "addyosmani/agent-skills",
+    "miqdadbadjuber/anti-slop",
+    "blader/humanizer",
+    "erkamyaman/unslop-anything",
+    "GoogleChrome/modern-web-guidance"
   ],
   gitRepos: [],
   registries: [],
   cacheTtlMinutes: 60
 };
+
+export interface RecommendedRepoPack {
+  repo: string;
+  label: string;
+  category: string;
+  description: string;
+}
+
+export const RECOMMENDED_REPO_PACKS: RecommendedRepoPack[] = [
+  {
+    repo: "miqdadbadjuber/anti-slop",
+    label: "Anti-Slop Rulebook",
+    category: "Anti-AI Slop",
+    description: "Mandatory PASS/FAIL anti-slop filter for UI design, copywriting, and clean code."
+  },
+  {
+    repo: "blader/humanizer",
+    label: "Humanizer",
+    category: "Anti-AI Slop",
+    description: "Strips AI writing tells and robotic prose based on Wikipedia's Signs of AI Writing."
+  },
+  {
+    repo: "erkamyaman/unslop-anything",
+    label: "Unslop Anything",
+    category: "Anti-AI Slop",
+    description: "Finds and removes generic AI UI/UX tropes across web and mobile apps."
+  },
+  {
+    repo: "kjmagnan1s/anti-slop",
+    label: "Prose Anti-Slop",
+    category: "Anti-AI Slop",
+    description: "Consolidated stop-slop and voice-preserving writing guardrails."
+  },
+  {
+    repo: "obra/superpowers",
+    label: "Superpowers Dev Workflows",
+    category: "Core Development",
+    description: "Disciplined planning, TDD, systematic debugging, verification, and code review skills."
+  },
+  {
+    repo: "addyosmani/agent-skills",
+    label: "Addy Osmani Agent Skills",
+    category: "Core Development",
+    description: "Production engineering workflows: Define, Plan, Build, Verify, Review, Ship."
+  },
+  {
+    repo: "GoogleChrome/modern-web-guidance",
+    label: "Chrome Modern Web Guidance",
+    category: "Frontend & UI",
+    description: "Official Chrome team standards for modern web APIs and performance."
+  },
+  {
+    repo: "MengTo/Skills",
+    label: "MengTo Design & No-Slop Pack (300+)",
+    category: "Frontend & UI",
+    description: "300+ curated UI, design system, and no-ai-design-slop skills."
+  },
+  {
+    repo: "rmyndharis/antigravity-skills",
+    label: "Antigravity Curated Vault (300+)",
+    category: "AI & Agents",
+    description: "300+ agent engineering workflows tuned for Antigravity, Claude, and Codex."
+  },
+  {
+    repo: "sickn33/agentic-awesome-skills",
+    label: "Agentic Awesome Skills (Mega Catalog)",
+    category: "Core Development",
+    description: "Massive community catalog spanning full-stack engineering, cloud, and security."
+  }
+];
 
 export function getConfigPath(ctx: RuntimeContext): string {
   return path.join(ctx.dataDir, "config.json");
@@ -34,8 +116,18 @@ export async function loadConfig(ctx: RuntimeContext): Promise<AppConfig> {
   try {
     const raw = await fs.readFile(configPath, "utf-8");
     const parsed = JSON.parse(raw) as Partial<AppConfig>;
+    let githubRepos = Array.isArray(parsed.githubRepos) ? parsed.githubRepos : [...DEFAULT_CONFIG.githubRepos];
+
+    // Auto-upgrade unmodified v0.1 3-repo default to the expanded dev + anti-slop starter set
+    if (
+      githubRepos.length === LEGACY_DEFAULT_REPOS.length &&
+      LEGACY_DEFAULT_REPOS.every((r) => githubRepos.includes(r))
+    ) {
+      githubRepos = [...DEFAULT_CONFIG.githubRepos];
+    }
+
     return {
-      githubRepos: Array.isArray(parsed.githubRepos) ? parsed.githubRepos : [...DEFAULT_CONFIG.githubRepos],
+      githubRepos,
       gitRepos: Array.isArray(parsed.gitRepos) ? parsed.gitRepos : [],
       registries: Array.isArray(parsed.registries) ? parsed.registries : [],
       cacheTtlMinutes:

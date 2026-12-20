@@ -9,6 +9,7 @@ function makeSkill(partial: Partial<SkillRecord> & { id: string; name: string; d
     sourceRef: "/tmp",
     frontmatter: { name: partial.name, description: partial.description },
     bodyExcerpt: "",
+    category: "development",
     tags: [],
     files: ["SKILL.md"],
     hasScripts: false,

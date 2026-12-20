@@ -9,7 +9,7 @@ import {
   HardDrive,
   ShieldCheck
 } from "lucide-react";
-import { AGENT_META, ALL_AGENTS, type SkillRecord } from "../types";
+import { AGENT_META, ALL_AGENTS, CATEGORY_META, type SkillRecord } from "../types";
 
 interface SkillCardProps {
   skill: SkillRecord;
@@ -49,6 +49,13 @@ export function SkillCard({ skill, onInspect, onInstallClick }: SkillCardProps) 
         <p className="mb-3 line-clamp-2 text-xs leading-relaxed text-[#5c6473]">{skill.description}</p>
 
         <div className="mb-3 flex flex-wrap items-center gap-1.5 text-[11px]">
+          {skill.category && CATEGORY_META[skill.category] && (
+            <span
+              className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${CATEGORY_META[skill.category].pillClass}`}
+            >
+              {CATEGORY_META[skill.category].shortLabel}
+            </span>
+          )}
           {skill.syncStatus === "diverged" && (
             <button
               onClick={() => onInspect(skill, "diff")}

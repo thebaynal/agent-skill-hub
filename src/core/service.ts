@@ -1,10 +1,12 @@
 import { createRuntimeContext } from "./agents.js";
+import { categorizeSkill, SKILL_CATEGORIES } from "./categories.js";
 import {
   addGithubRepo,
   addGitRepo,
   addRegistry,
   loadCache,
   loadConfig,
+  RECOMMENDED_REPO_PACKS,
   removeSource,
   saveCache
 } from "./config.js";
@@ -24,6 +26,7 @@ import { validateSkillMarkdown } from "./parser.js";
 import { SkillSearchIndex } from "./search.js";
 import { applyAgentSetup, getAgentsSetupStatus, type SetupApplyOptions } from "./setup.js";
 import { indexExistingGitRepo, syncAndIndexGitRepo } from "./sources/git.js";
+import { searchAllGitHubSkills } from "./sources/github-live.js";
 import { fetchGitHubRepoSkills } from "./sources/github.js";
 import { computeSyncStatus, createEmptyInstalls, scanLocalSkills } from "./sources/local.js";
 import { fetchRegistrySkills } from "./sources/registry.js";
@@ -33,10 +36,12 @@ import type {
   AppConfig,
   AuditReport,
   GitRepoSource,
+  LiveGitHubSearchResult,
   RegistrySource,
   RuntimeContext,
   SearchOptions,
   SearchResult,
+  SkillCategory,
   SkillDiffResult,
   SkillRecord,
   SkillScope
@@ -57,6 +62,7 @@ export interface RefreshSummary {
 export class SkillSearchService {
   readonly ctx: RuntimeContext;
   private readonly index = new SkillSearchIndex();
+  private readonly liveSkills = new Map<string, SkillRecord>();
   private initialized = false;
   private initPromise: Promise<void> | null = null;
 
@@ -184,18 +190,29 @@ export class SkillSearchService {
       await saveCache(this.ctx, cache);
     }
 
-    // Annotate remote records with current local installation status
+    // Annotate remote records with current local installation status and backfill category if missing
     const annotatedRemote = remoteSkills.map((remote) => {
+      const category =
+        remote.category ??
+        categorizeSkill({
+          name: remote.name,
+          description: remote.description,
+          tags: remote.tags,
+          sourceRef: remote.sourceRef,
+          bodyExcerpt: remote.bodyExcerpt
+        });
       const localMatch = localByName.get(remote.name);
       if (!localMatch) {
         return {
           ...remote,
+          category,
           installs: createEmptyInstalls(),
           syncStatus: "uninstalled" as const
         };
       }
       return {
         ...remote,
+        category,
         installs: localMatch.installs,
         syncStatus: computeSyncStatus(localMatch.installs)
       };
@@ -236,10 +253,82 @@ export class SkillSearchService {
     const direct = this.index.getById(idOrName);
     if (direct) return direct;
 
+    const liveDirect = this.liveSkills.get(idOrName);
+    if (liveDirect) return liveDirect;
+
     const localMatch = this.index.getById(`local:${idOrName}`);
     if (localMatch) return localMatch;
 
-    return this.index.getAll().find((s) => s.name === idOrName);
+    return (
+      this.index.getAll().find((s) => s.name === idOrName) ??
+      Array.from(this.liveSkills.values()).find((s) => s.name === idOrName)
+    );
+  }
+
+  async searchGitHubLive(query: string, limit = 24): Promise<LiveGitHubSearchResult> {
+    await this.ensureLoaded();
+    const config = await loadConfig(this.ctx);
+    const localSkills = await this.listInstalled();
+    const localByName = new Map(localSkills.map((s) => [s.name, s]));
+
+    const result = await searchAllGitHubSkills(query, config.githubRepos, limit);
+
+    const enrichedSkills = result.skills.map((skill) => {
+      const localMatch = localByName.get(skill.name);
+      const enriched: SkillRecord = localMatch
+        ? {
+            ...skill,
+            installs: localMatch.installs,
+            syncStatus: computeSyncStatus(localMatch.installs)
+          }
+        : skill;
+      this.liveSkills.set(enriched.id, enriched);
+      return enriched;
+    });
+
+    return {
+      ...result,
+      skills: enrichedSkills
+    };
+  }
+
+  async trackAndRefreshGithubRepo(repo: string): Promise<{
+    config: AppConfig;
+    summary: RefreshSummary;
+  }> {
+    const config = await addGithubRepo(this.ctx, repo);
+    const summary = await this.refresh({ includeRemote: true, forceRemote: false });
+    return { config, summary };
+  }
+
+  async getCategorySummary(): Promise<{
+    categories: typeof SKILL_CATEGORIES;
+    counts: Record<SkillCategory, number>;
+  }> {
+    await this.ensureLoaded();
+    const counts: Record<SkillCategory, number> = {
+      "anti-slop": 0,
+      development: 0,
+      "frontend-ui": 0,
+      "backend-api": 0,
+      "ai-agents": 0,
+      "testing-security": 0,
+      "devops-cloud": 0,
+      "docs-workflow": 0
+    };
+    for (const skill of this.index.getAll()) {
+      counts[skill.category] = (counts[skill.category] ?? 0) + 1;
+    }
+    return { categories: SKILL_CATEGORIES, counts };
+  }
+
+  async getRecommendedPacks() {
+    const config = await loadConfig(this.ctx);
+    const tracked = new Set(config.githubRepos.map((r) => r.toLowerCase()));
+    return RECOMMENDED_REPO_PACKS.map((p) => ({
+      ...p,
+      tracked: tracked.has(p.repo.toLowerCase())
+    }));
   }
 
   async getSkillDetail(idOrName: string): Promise<{

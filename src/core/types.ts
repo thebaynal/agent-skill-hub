@@ -3,6 +3,15 @@ export type SkillScope = "global" | "workspace";
 export type SkillSourceType = "local" | "git" | "github" | "registry";
 export type RiskLevel = "low" | "medium" | "high";
 export type SyncStatus = "uninstalled" | "single-agent" | "synced" | "diverged";
+export type SkillCategory =
+  | "anti-slop"
+  | "development"
+  | "frontend-ui"
+  | "backend-api"
+  | "ai-agents"
+  | "testing-security"
+  | "devops-cloud"
+  | "docs-workflow";
 
 export const ALL_AGENTS: readonly AgentId[] = ["claude", "codex", "antigravity"] as const;
 
@@ -34,11 +43,14 @@ export interface SkillRecord {
   rawBaseUrl?: string;
   frontmatter: SkillFrontmatter;
   bodyExcerpt: string;
+  category: SkillCategory;
   tags: string[];
   files: string[];
   hasScripts: boolean;
   hasReferences: boolean;
   hasAssets: boolean;
+  stars?: number;
+  repoUrl?: string;
   installs: {
     global: Record<AgentId, AgentInstallState>;
     workspace: Record<AgentId, AgentInstallState>;
@@ -50,10 +62,31 @@ export interface SkillRecord {
 export interface SearchOptions {
   query?: string;
   source?: "all" | SkillSourceType | "remote";
+  category?: SkillCategory | "all";
   agent?: AgentId;
   installedOnly?: boolean;
   syncStatus?: SyncStatus;
   limit?: number;
+}
+
+export interface GitHubDiscoveredRepo {
+  repo: string;
+  description: string;
+  stars: number;
+  url: string;
+  defaultBranch: string;
+  tracked: boolean;
+  skillCount?: number;
+}
+
+export interface LiveGitHubSearchResult {
+  query: string;
+  mode: "code+repo" | "repo";
+  authenticated: boolean;
+  skills: SkillRecord[];
+  repos: GitHubDiscoveredRepo[];
+  rateLimitRemaining?: number;
+  warning?: string;
 }
 
 export interface SearchResult {

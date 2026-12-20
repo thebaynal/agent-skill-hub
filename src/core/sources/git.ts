@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { slugifySkillName } from "../agents.js";
+import { categorizeSkill } from "../categories.js";
 import { getGitReposDir } from "../config.js";
 import { parseSkillMarkdown } from "../parser.js";
 import type { GitRepoSource, RuntimeContext, SkillRecord } from "../types.js";
@@ -143,6 +144,13 @@ async function indexGitCheckout(destDir: string, source: GitRepoSource): Promise
       defaultBranch: source.branch,
       frontmatter: { ...parsed.frontmatter, name: skillName },
       bodyExcerpt: parsed.bodyExcerpt,
+      category: categorizeSkill({
+        name: skillName,
+        description: parsed.frontmatter.description,
+        tags: parsed.tags,
+        sourceRef: source.name,
+        bodyExcerpt: parsed.bodyExcerpt
+      }),
       tags: Array.from(new Set([...parsed.tags, "team", slugifySkillName(source.name)])).slice(0, 20),
       files,
       hasScripts: files.some((f) => f.startsWith("scripts/")),

@@ -5,7 +5,7 @@ import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { z } from "zod";
 import { SkillSearchService } from "../core/service.js";
-import type { AgentId, SkillScope, SyncStatus } from "../core/types.js";
+import type { AgentId, SkillCategory, SkillScope, SyncStatus } from "../core/types.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WEB_DIST_DIR = path.resolve(__dirname, "..", "web");
@@ -66,24 +66,63 @@ export function createApiApp(service: SkillSearchService): Hono {
     try {
       const query = c.req.query("q") ?? undefined;
       const source = c.req.query("source") as "all" | "local" | "remote" | "git" | "github" | "registry" | undefined;
+      const category = c.req.query("category") as SkillCategory | "all" | undefined;
       const agent = c.req.query("agent") as AgentId | undefined;
       const installedOnly = c.req.query("installedOnly") === "true";
       const syncStatus = c.req.query("syncStatus") as SyncStatus | undefined;
       const limitParam = c.req.query("limit");
-      const limit = limitParam ? Number.parseInt(limitParam, 10) : 100;
+      const limit = limitParam ? Number.parseInt(limitParam, 10) : 200;
 
-      const results = await service.search({
-        query,
-        source,
-        agent,
-        installedOnly,
-        syncStatus,
-        limit: Number.isFinite(limit) ? limit : 100
+      const [results, catSummary] = await Promise.all([
+        service.search({
+          query,
+          source,
+          category,
+          agent,
+          installedOnly,
+          syncStatus,
+          limit: Number.isFinite(limit) ? limit : 200
+        }),
+        service.getCategorySummary()
+      ]);
+      return c.json({
+        count: results.length,
+        results,
+        categories: catSummary.categories,
+        categoryCounts: catSummary.counts
       });
-      return c.json({ count: results.length, results });
     } catch (err) {
       return c.json({ error: err instanceof Error ? err.message : String(err) }, 500);
     }
+  });
+
+  app.get("/api/github/search", async (c) => {
+    const q = c.req.query("q") ?? "";
+    const limitParam = c.req.query("limit");
+    const limit = limitParam ? Math.min(40, Math.max(1, Number.parseInt(limitParam, 10) || 24)) : 24;
+    try {
+      const result = await service.searchGitHubLive(q, limit);
+      return c.json(result);
+    } catch (err) {
+      return c.json({ error: err instanceof Error ? err.message : String(err) }, 500);
+    }
+  });
+
+  app.post("/api/github/track", async (c) => {
+    const schema = z.object({ repo: z.string().min(3) });
+    const parsed = schema.safeParse(await c.req.json().catch(() => ({})));
+    if (!parsed.success) return c.json({ error: "Provide { repo: 'owner/repo' }" }, 400);
+    try {
+      const result = await service.trackAndRefreshGithubRepo(parsed.data.repo);
+      return c.json(result);
+    } catch (err) {
+      return c.json({ error: err instanceof Error ? err.message : String(err) }, 400);
+    }
+  });
+
+  app.get("/api/sources/recommended", async (c) => {
+    const packs = await service.getRecommendedPacks();
+    return c.json({ packs });
   });
 
   app.get("/api/skills/detail", async (c) => {

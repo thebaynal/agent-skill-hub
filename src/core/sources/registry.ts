@@ -1,4 +1,5 @@
 import { slugifySkillName } from "../agents.js";
+import { categorizeSkill } from "../categories.js";
 import { parseSkillMarkdown } from "../parser.js";
 import type { RegistrySource, SkillRecord } from "../types.js";
 import { createEmptyInstalls } from "./local.js";
@@ -72,6 +73,13 @@ export async function fetchRegistrySkills(source: RegistrySource): Promise<Skill
         ...(item.license ? { license: item.license } : {})
       },
       bodyExcerpt: parsed.bodyExcerpt,
+      category: categorizeSkill({
+        name: skillName,
+        description: item.description?.trim() || parsed.frontmatter.description,
+        tags: mergedTags,
+        sourceRef: source.name,
+        bodyExcerpt: parsed.bodyExcerpt
+      }),
       tags: mergedTags,
       files,
       hasScripts: files.some((f) => f.startsWith("scripts/")),

@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { getAgentPaths, slugifySkillName } from "../agents.js";
+import { categorizeSkill } from "../categories.js";
 import { parseSkillMarkdown } from "../parser.js";
 import {
   ALL_AGENTS,
@@ -244,6 +245,17 @@ export async function scanLocalSkills(ctx: RuntimeContext): Promise<SkillRecord[
         sourcePath: item.skillDir,
         frontmatter: { ...parsed.frontmatter, name },
         bodyExcerpt: parsed.bodyExcerpt,
+        category: categorizeSkill({
+          name,
+          description: parsed.frontmatter.description,
+          tags: parsed.tags,
+          sourceRef: item.skillDir,
+          bodyExcerpt: parsed.bodyExcerpt,
+          frontmatterCategory:
+            typeof parsed.frontmatter.metadata?.category === "string"
+              ? parsed.frontmatter.metadata.category
+              : undefined
+        }),
         tags: parsed.tags,
         files,
         hasScripts: files.some((f) => f.startsWith("scripts/")),
