@@ -1,0 +1,72 @@
+{
+  "name": "skill-search",
+  "version": "0.1.0",
+  "description": "Local-first unified search, sync, diff, trust-audit, and MCP server for Claude Code, OpenAI Codex, and Google Antigravity skills.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "mcp",
+    "agent-skills",
+    "skill-md",
+    "claude-code",
+    "codex",
+    "antigravity",
+    "ai-agents",
+    "security-audit"
+  ],
+  "files": [
+    "dist",
+    "plugin",
+    "README.md",
+    "LICENSE"
+  ],
+  "bin": {
+    "skill-search": "./dist/cli/index.js"
+  },
+  "exports": {
+    ".": "./dist/core/service.js"
+  },
+  "scripts": {
+    "build:backend": "tsc -p tsconfig.json",
+    "build:web": "vite build --config web/vite.config.ts",
+    "build": "npm run build:backend && npm run build:web",
+    "dev:ui": "tsx src/cli/index.ts ui",
+    "dev:web": "vite --config web/vite.config.ts",
+    "dev:mcp": "tsx src/cli/index.ts mcp",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p web/tsconfig.json",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run build && npm test",
+    "prepublishOnly": "npm run check"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.13.8",
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "commander": "^13.1.0",
+    "diff": "^7.0.0",
+    "gray-matter": "^4.0.3",
+    "hono": "^4.7.0",
+    "minisearch": "^7.1.1",
+    "smol-toml": "^1.3.1",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.0",
+    "@types/diff": "^7.0.2",
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^4.4.1",
+    "lucide-react": "^0.487.0",
+    "marked": "^15.0.7",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "tailwindcss": "^4.1.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.5",
+    "vitest": "^3.1.1"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
