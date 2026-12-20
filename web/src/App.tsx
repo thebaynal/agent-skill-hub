@@ -1,25 +1,34 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  AlertTriangle,
   ArrowRightLeft,
-  Layers,
+  BarChart3,
+  FolderGit2,
   RefreshCw,
   Search,
-  Settings2,
-  ShieldCheck
+  ShieldCheck,
+  SlidersHorizontal
 } from "lucide-react";
 import { api } from "./api";
+import { BrandMark } from "./components/AiLogos";
+import { OverviewDashboard } from "./components/OverviewDashboard";
 import { SkillCard } from "./components/SkillCard";
 import { SkillDetailDrawer } from "./components/SkillDetailDrawer";
 import { SourcesPanel } from "./components/SourcesPanel";
 import { SyncMatrix } from "./components/SyncMatrix";
 import { TrustAuditModal } from "./components/TrustAuditModal";
-import { AGENT_META, ALL_AGENTS, type SkillRecord, type SyncStatus } from "./types";
+import { AGENT_META, ALL_AGENTS, type AgentId, type AgentSetupInfo, type SkillRecord, type SyncStatus } from "./types";
 
-type ActiveView = "catalog" | "sync" | "sources";
+type ActiveView = "overview" | "catalog" | "sync" | "sources";
+
+const VIEW_TITLES: Record<ActiveView, string> = {
+  overview: "General overview",
+  catalog: "Skill catalog",
+  sync: "Agent sync matrix",
+  sources: "Sources & MCP"
+};
 
 export function App() {
-  const [view, setView] = useState<ActiveView>("catalog");
+  const [view, setView] = useState<ActiveView>("overview");
   const [query, setQuery] = useState("");
   const [sourceFilter, setSourceFilter] = useState<string>("all");
   const [agentFilter, setAgentFilter] = useState<string>("");
@@ -28,6 +37,7 @@ export function App() {
 
   const [skills, setSkills] = useState<SkillRecord[]>([]);
   const [allSkills, setAllSkills] = useState<SkillRecord[]>([]);
+  const [setupInfo, setSetupInfo] = useState<AgentSetupInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -48,7 +58,7 @@ export function App() {
   const fetchSkills = useCallback(async () => {
     setLoading(true);
     try {
-      const [filtered, unfiltered] = await Promise.all([
+      const [filtered, unfiltered, setup] = await Promise.all([
         api.searchSkills({
           q: query,
           source: sourceFilter,
@@ -56,12 +66,14 @@ export function App() {
           installedOnly,
           syncStatus: syncFilter
         }),
-        api.searchSkills({})
+        api.searchSkills({}),
+        api.getSetupStatus()
       ]);
       const nextFiltered = filtered.results.map((r) => r.skill);
       const nextAll = unfiltered.results.map((r) => r.skill);
       setSkills(nextFiltered);
       setAllSkills(nextAll);
+      setSetupInfo(setup.agents);
       setSelectedSkill((prev) => (prev ? nextAll.find((s) => s.id === prev.id) ?? prev : null));
     } catch (err) {
       notify(err instanceof Error ? err.message : String(err), "error");
@@ -81,7 +93,6 @@ export function App() {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "/" && document.activeElement?.tagName !== "INPUT" && document.activeElement?.tagName !== "TEXTAREA") {
         e.preventDefault();
-        setView("catalog");
         searchInputRef.current?.focus();
       }
     }
@@ -102,231 +113,256 @@ export function App() {
     }
   }
 
-  const localCount = allSkills.filter((s) => s.sourceType === "local").length;
-  const remoteCount = allSkills.filter((s) => s.sourceType !== "local").length;
+  function handleOpenCatalogWithFilter(filter?: { source?: string; agent?: AgentId }) {
+    setSourceFilter(filter?.source ?? "all");
+    setAgentFilter(filter?.agent ?? "");
+    setInstalledOnly(false);
+    setSyncFilter("");
+    setView("catalog");
+  }
+
   const divergedCount = allSkills.filter((s) => s.sourceType === "local" && s.syncStatus === "diverged").length;
+  const wiredAgentsCount = setupInfo.filter((s) => s.mcpConfigured).length;
+
+  const railItems: Array<{ id: ActiveView; label: string; icon: typeof BarChart3; badge?: number }> = [
+    { id: "overview", label: "General overview", icon: BarChart3 },
+    { id: "catalog", label: "Skill catalog", icon: Search },
+    { id: "sync", label: "Agent sync & diff", icon: ArrowRightLeft, badge: divergedCount || undefined },
+    { id: "sources", label: "Sources & MCP setup", icon: FolderGit2 }
+  ];
 
   return (
-    <div className="min-h-screen bg-[#090b10] text-slate-100">
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-30 border-b border-slate-800/90 bg-[#090b10]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-3.5">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600/20 text-indigo-400 ring-1 ring-indigo-500/40">
-              <Layers className="h-5 w-5" />
-            </div>
-            <div>
-              <h1 className="text-base font-bold tracking-tight text-slate-100">skill-search</h1>
-              <p className="text-[11px] text-slate-400">
-                Unified Skills Hub for{" "}
-                <span className="text-amber-300">Claude</span> •{" "}
-                <span className="text-emerald-300">Codex</span> •{" "}
-                <span className="text-indigo-300">Antigravity</span>
-              </p>
-            </div>
+    <div className="min-h-screen p-3 sm:p-5 lg:p-6">
+      <div className="ceramic-shell mx-auto min-h-[calc(100vh-3rem)] max-w-[1400px] rounded-[28px] border border-white/80 p-4 sm:p-6">
+        {/* TOP HEADER BAR (Matches reference: Logo + Title | Inline Search | Action Pills + Profile/Status) */}
+        <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <button
+              onClick={() => setView("overview")}
+              className="flex h-10 w-10 items-center justify-center rounded-xl transition hover:bg-white/60"
+              title="skill-search overview"
+            >
+              <BrandMark className="h-7 w-7" />
+            </button>
+            <h1 className="text-2xl font-bold tracking-tight text-[#14161a]">{VIEW_TITLES[view]}</h1>
           </div>
 
-          <nav className="flex items-center gap-1 rounded-xl border border-slate-800 bg-[#11151e] p-1">
-            <button
-              onClick={() => setView("catalog")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                view === "catalog" ? "bg-indigo-600 text-white" : "text-slate-400 hover:text-slate-200"
-              }`}
-            >
-              <Search className="h-3.5 w-3.5" />
-              Search Catalog
-            </button>
-            <button
-              onClick={() => setView("sync")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                view === "sync" ? "bg-indigo-600 text-white" : "text-slate-400 hover:text-slate-200"
-              }`}
-            >
-              <ArrowRightLeft className="h-3.5 w-3.5" />
-              Sync & Diff Matrix
-              {divergedCount > 0 && (
-                <span className="rounded-full bg-amber-500/25 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
-                  {divergedCount}
-                </span>
-              )}
-            </button>
-            <button
-              onClick={() => setView("sources")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                view === "sources" ? "bg-indigo-600 text-white" : "text-slate-400 hover:text-slate-200"
-              }`}
-            >
-              <Settings2 className="h-3.5 w-3.5" />
-              Sources & MCP Setup
-            </button>
-          </nav>
+          {/* Inline Search Input */}
+          <div className="relative w-full max-w-sm flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7c828f]" />
+            <input
+              ref={searchInputRef}
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                if (e.target.value.trim() && view !== "catalog") {
+                  setView("catalog");
+                }
+              }}
+              placeholder='Search skills, repos, or agents... ("/")'
+              className="w-full rounded-xl bg-transparent py-2 pl-10 pr-4 text-sm text-[#14161a] placeholder:text-[#868c99] transition focus:bg-white/80 focus:shadow-xs focus:outline-none"
+            />
+          </div>
 
+          {/* Right Quick Action Pills */}
           <div className="flex items-center gap-2">
             <button
               disabled={refreshing}
               onClick={() => void handleRefresh(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#11151e] px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-indigo-500/50 hover:text-indigo-300 disabled:opacity-50"
+              className="ceramic-pill flex h-10 w-10 items-center justify-center rounded-full text-[#374151] transition hover:bg-white hover:text-[#14161a] disabled:opacity-50"
+              title="Sync local & remote skill catalogs"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
-              {refreshing ? "Refreshing..." : "Sync Catalogs"}
+              <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin text-[#6e7bf2]" : ""}`} />
+            </button>
+
+            <button
+              onClick={() => setView("sync")}
+              className="ceramic-pill relative flex h-10 w-10 items-center justify-center rounded-full text-[#374151] transition hover:bg-white hover:text-[#14161a]"
+              title="Cross-agent sync & trust guard"
+            >
+              <ShieldCheck className="h-4 w-4" />
+              {divergedCount > 0 && (
+                <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[#f59e0b]" />
+              )}
+            </button>
+
+            <button
+              onClick={() => setView("sources")}
+              className="ceramic-pill flex items-center gap-2.5 rounded-full py-1.5 pl-2 pr-3.5 text-left transition hover:bg-white"
+            >
+              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#14161a] text-[11px] font-bold text-white">
+                {wiredAgentsCount}/3
+              </div>
+              <div className="hidden sm:block">
+                <div className="text-[10px] font-medium leading-tight text-[#7c828f]">Local MCP Hub</div>
+                <div className="text-xs font-bold leading-tight text-[#14161a]">skill-search</div>
+              </div>
             </button>
           </div>
-        </div>
-      </header>
+        </header>
 
-      {/* Main Content */}
-      <main className="mx-auto max-w-7xl space-y-5 px-5 py-6">
-        {/* Compact Stats Ribbon */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-xl border border-slate-800/90 bg-[#11151e] px-4 py-3">
-            <div className="text-[11px] text-slate-400">Local Installed Skills</div>
-            <div className="mt-0.5 text-xl font-bold text-slate-100">{localCount}</div>
-          </div>
-          <div className="rounded-xl border border-slate-800/90 bg-[#11151e] px-4 py-3">
-            <div className="text-[11px] text-slate-400">Indexed Remote Skills</div>
-            <div className="mt-0.5 text-xl font-bold text-sky-300">{remoteCount}</div>
-          </div>
-          <div className="rounded-xl border border-slate-800/90 bg-[#11151e] px-4 py-3">
-            <div className="flex items-center gap-1 text-[11px] text-slate-400">
-              <AlertTriangle className="h-3 w-3 text-amber-400" />
-              Diverged Across Agents
-            </div>
-            <div className="mt-0.5 text-xl font-bold text-amber-300">{divergedCount}</div>
-          </div>
-          <div className="rounded-xl border border-slate-800/90 bg-[#11151e] px-4 py-3">
-            <div className="flex items-center gap-1 text-[11px] text-slate-400">
-              <ShieldCheck className="h-3 w-3 text-emerald-400" />
-              Pre-Install Trust Audit
-            </div>
-            <div className="mt-0.5 text-sm font-semibold text-emerald-300">Active Gate</div>
-          </div>
-        </div>
-
-        {view === "catalog" ? (
-          <div className="space-y-4">
-            {/* Search & Facet Bar */}
-            <div className="space-y-3 rounded-xl border border-slate-800 bg-[#11151e] p-4">
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-                <input
-                  ref={searchInputRef}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder='Search skills across Claude, Codex, Antigravity, team Git repos & GitHub... (press "/" to focus)'
-                  className="w-full rounded-xl border border-slate-700/90 bg-[#090b10] py-2.5 pl-10 pr-4 text-sm text-slate-100 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="text-slate-500">Source:</span>
-                {[
-                  { id: "all", label: "All" },
-                  { id: "local", label: "Local" },
-                  { id: "git", label: "Team Git" },
-                  { id: "github", label: "GitHub" },
-                  { id: "registry", label: "Registry" }
-                ].map((opt) => (
-                  <button
-                    key={opt.id}
-                    onClick={() => setSourceFilter(opt.id)}
-                    className={`rounded-lg px-2.5 py-1 font-medium transition ${
-                      sourceFilter === opt.id
-                        ? "bg-indigo-600 text-white"
-                        : "border border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-200"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-
-                <span className="ml-2 text-slate-500">Agent:</span>
+        {/* BODY SHELL: Floating Left Icon Rail + Main Content */}
+        <div className="flex flex-col gap-5 md:flex-row">
+          {/* Left Floating Icon Rail */}
+          <aside className="flex shrink-0 flex-row items-center gap-2 md:w-12 md:flex-col md:pt-1">
+            {railItems.map((item) => {
+              const Icon = item.icon;
+              const active = view === item.id;
+              return (
                 <button
-                  onClick={() => setAgentFilter("")}
-                  className={`rounded-lg px-2.5 py-1 font-medium ${
-                    agentFilter === ""
-                      ? "bg-slate-700 text-white"
-                      : "border border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-200"
+                  key={item.id}
+                  onClick={() => setView(item.id)}
+                  title={item.label}
+                  className={`relative flex h-11 w-11 items-center justify-center rounded-2xl transition ${
+                    active
+                      ? "bg-white text-[#14161a] shadow-[0_8px_20px_rgba(15,23,42,0.09)]"
+                      : "text-[#6b7280] hover:bg-white/60 hover:text-[#14161a]"
                   }`}
                 >
-                  Any
+                  <Icon className="h-[18px] w-[18px]" />
+                  {item.badge ? (
+                    <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#f59e0b] px-1 text-[9px] font-bold text-white">
+                      {item.badge}
+                    </span>
+                  ) : null}
                 </button>
-                {ALL_AGENTS.map((a) => (
+              );
+            })}
+          </aside>
+
+          {/* Active Workspace Canvas */}
+          <main className="min-w-0 flex-1">
+            {view === "overview" ? (
+              <OverviewDashboard
+                skills={allSkills}
+                setupInfo={setupInfo}
+                refreshing={refreshing}
+                onRefresh={() => void handleRefresh(true)}
+                onInspect={(s, tab = "preview") => {
+                  setSelectedSkill(s);
+                  setDrawerTab(tab);
+                }}
+                onOpenCatalog={handleOpenCatalogWithFilter}
+                onOpenSync={() => setView("sync")}
+                onOpenSources={() => setView("sources")}
+              />
+            ) : view === "catalog" ? (
+              <div className="space-y-4">
+                {/* Filter Strip */}
+                <div className="ceramic-card flex flex-wrap items-center gap-2 rounded-[20px] p-3.5 text-xs">
+                  <span className="inline-flex items-center gap-1 font-semibold text-[#5c6473]">
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                    Source:
+                  </span>
+                  {[
+                    { id: "all", label: "All" },
+                    { id: "local", label: "Local" },
+                    { id: "git", label: "Team Git" },
+                    { id: "github", label: "GitHub" },
+                    { id: "registry", label: "Registry" }
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      onClick={() => setSourceFilter(opt.id)}
+                      className={`rounded-xl px-3 py-1.5 font-semibold transition ${
+                        sourceFilter === opt.id
+                          ? "bg-[#14161a] text-white"
+                          : "border border-black/8 bg-white text-[#4b5563] hover:text-[#14161a]"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+
+                  <span className="ml-2 font-semibold text-[#5c6473]">Agent:</span>
                   <button
-                    key={a}
-                    onClick={() => setAgentFilter(agentFilter === a ? "" : a)}
-                    className={`rounded-lg border px-2.5 py-1 font-medium transition ${
-                      agentFilter === a
-                        ? AGENT_META[a].badgeClass
-                        : "border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-200"
+                    onClick={() => setAgentFilter("")}
+                    className={`rounded-xl px-2.5 py-1.5 font-semibold ${
+                      agentFilter === ""
+                        ? "bg-[#6e7bf2] text-white"
+                        : "border border-black/8 bg-white text-[#4b5563] hover:text-[#14161a]"
                     }`}
                   >
-                    {AGENT_META[a].short}
+                    Any
                   </button>
-                ))}
+                  {ALL_AGENTS.map((a) => (
+                    <button
+                      key={a}
+                      onClick={() => setAgentFilter(agentFilter === a ? "" : a)}
+                      className={`rounded-xl border px-2.5 py-1.5 font-semibold transition ${
+                        agentFilter === a
+                          ? AGENT_META[a].badgeClass
+                          : "border-black/8 bg-white text-[#4b5563] hover:text-[#14161a]"
+                      }`}
+                    >
+                      {AGENT_META[a].short}
+                    </button>
+                  ))}
 
-                <label className="ml-auto flex cursor-pointer items-center gap-1.5 text-slate-300">
-                  <input
-                    type="checkbox"
-                    checked={installedOnly}
-                    onChange={(e) => setInstalledOnly(e.target.checked)}
-                    className="rounded border-slate-600 bg-slate-900"
-                  />
-                  Installed only
-                </label>
+                  <label className="ml-auto flex cursor-pointer items-center gap-1.5 font-medium text-[#374151]">
+                    <input
+                      type="checkbox"
+                      checked={installedOnly}
+                      onChange={(e) => setInstalledOnly(e.target.checked)}
+                      className="rounded border-black/20"
+                    />
+                    Installed only
+                  </label>
 
-                <button
-                  onClick={() => setSyncFilter(syncFilter === "diverged" ? "" : "diverged")}
-                  className={`rounded-lg border px-2.5 py-1 font-medium ${
-                    syncFilter === "diverged"
-                      ? "border-amber-500/40 bg-amber-500/20 text-amber-300"
-                      : "border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-200"
-                  }`}
-                >
-                  Diverged only
-                </button>
+                  <button
+                    onClick={() => setSyncFilter(syncFilter === "diverged" ? "" : "diverged")}
+                    className={`rounded-xl border px-2.5 py-1.5 font-semibold ${
+                      syncFilter === "diverged"
+                        ? "border-[#f59e0b]/45 bg-[#f59e0b]/18 text-[#b45309]"
+                        : "border-black/8 bg-white text-[#4b5563] hover:text-[#14161a]"
+                    }`}
+                  >
+                    Diverged only
+                  </button>
+                </div>
+
+                {loading ? (
+                  <div className="py-12 text-center text-sm text-[#5c6473]">Searching skills...</div>
+                ) : skills.length === 0 ? (
+                  <div className="ceramic-card rounded-[20px] p-12 text-center">
+                    <p className="text-sm font-semibold text-[#14161a]">No matching skills found.</p>
+                    <p className="mt-1 text-xs text-[#6b7280]">
+                      Click the refresh icon in the top bar to index remote GitHub & team Git catalogs, or clear active
+                      filters.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {skills.map((skill) => (
+                      <SkillCard
+                        key={skill.id}
+                        skill={skill}
+                        onInspect={(s, tab = "preview") => {
+                          setSelectedSkill(s);
+                          setDrawerTab(tab);
+                        }}
+                        onInstallClick={(s) => setInstallModalSkill(s)}
+                      />
+                    ))}
+                  </div>
+                )}
               </div>
-            </div>
-
-            {loading ? (
-              <div className="py-12 text-center text-sm text-slate-400">Searching skills...</div>
-            ) : skills.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-800 bg-[#11151e]/60 p-12 text-center">
-                <p className="text-sm text-slate-300">No matching skills found.</p>
-                <p className="mt-1 text-xs text-slate-500">
-                  Click <strong className="text-slate-300">Sync Catalogs</strong> above to fetch configured GitHub &
-                  team Git repositories, or clear active filters.
-                </p>
-              </div>
+            ) : view === "sync" ? (
+              <SyncMatrix
+                skills={allSkills}
+                onRefresh={fetchSkills}
+                onInspect={(s, tab) => {
+                  setSelectedSkill(s);
+                  setDrawerTab(tab);
+                }}
+                onNotify={notify}
+              />
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {skills.map((skill) => (
-                  <SkillCard
-                    key={skill.id}
-                    skill={skill}
-                    onInspect={(s, tab = "preview") => {
-                      setSelectedSkill(s);
-                      setDrawerTab(tab);
-                    }}
-                    onInstallClick={(s) => setInstallModalSkill(s)}
-                  />
-                ))}
-              </div>
+              <SourcesPanel onRefreshed={fetchSkills} onNotify={notify} />
             )}
-          </div>
-        ) : view === "sync" ? (
-          <SyncMatrix
-            skills={allSkills}
-            onRefresh={fetchSkills}
-            onInspect={(s, tab) => {
-              setSelectedSkill(s);
-              setDrawerTab(tab);
-            }}
-            onNotify={notify}
-          />
-        ) : (
-          <SourcesPanel onRefreshed={fetchSkills} onNotify={notify} />
-        )}
-      </main>
+          </main>
+        </div>
+      </div>
 
       {selectedSkill && (
         <SkillDetailDrawer
@@ -350,10 +386,10 @@ export function App() {
 
       {toast && (
         <div
-          className={`fixed bottom-5 right-5 z-50 max-w-md rounded-xl border px-4 py-3 text-xs font-medium shadow-2xl ${
+          className={`fixed bottom-5 right-5 z-50 max-w-md rounded-2xl border px-4 py-3 text-xs font-semibold shadow-2xl ${
             toast.tone === "error"
-              ? "border-rose-500/40 bg-rose-950/95 text-rose-200"
-              : "border-emerald-500/40 bg-emerald-950/95 text-emerald-200"
+              ? "border-rose-300 bg-rose-50 text-rose-900"
+              : "border-white bg-[#14161a] text-white"
           }`}
         >
           {toast.msg}

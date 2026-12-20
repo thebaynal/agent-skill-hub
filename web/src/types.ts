@@ -8,25 +8,38 @@ export const ALL_AGENTS: AgentId[] = ["claude", "codex", "antigravity"];
 
 export const AGENT_META: Record<
   AgentId,
-  { label: string; short: string; colorClass: string; badgeClass: string }
+  {
+    label: string;
+    short: string;
+    colorClass: string;
+    badgeClass: string;
+    accentHex: string;
+    subtitle: string;
+  }
 > = {
   claude: {
     label: "Claude Code",
     short: "Claude",
-    colorClass: "text-amber-300",
-    badgeClass: "bg-amber-500/15 text-amber-300 border-amber-500/30"
+    colorClass: "text-[#c96432]",
+    badgeClass: "bg-[#f59e0b]/14 text-[#b45309] border-[#f59e0b]/35",
+    accentHex: "#f59e0b",
+    subtitle: "~/.claude/skills"
   },
   codex: {
     label: "OpenAI Codex",
     short: "Codex",
-    colorClass: "text-emerald-300",
-    badgeClass: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+    colorClass: "text-[#14161a]",
+    badgeClass: "bg-[#14161a]/8 text-[#14161a] border-[#14161a]/20",
+    accentHex: "#14161a",
+    subtitle: "~/.codex/skills"
   },
   antigravity: {
     label: "Antigravity",
     short: "Antigravity",
-    colorClass: "text-indigo-300",
-    badgeClass: "bg-indigo-500/15 text-indigo-300 border-indigo-500/30"
+    colorClass: "text-[#5865e8]",
+    badgeClass: "bg-[#6e7bf2]/15 text-[#4956d4] border-[#6e7bf2]/35",
+    accentHex: "#6e7bf2",
+    subtitle: "~/.gemini/config/skills"
   }
 };
 

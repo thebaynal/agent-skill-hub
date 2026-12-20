@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { api } from "../api";
 import { AGENT_META, type AgentId, type AgentSetupInfo, type AppConfig } from "../types";
+import { AgentLogo } from "./AiLogos";
 
 interface SourcesPanelProps {
   onRefreshed: () => Promise<void>;
@@ -73,7 +74,7 @@ export function SourcesPanel({ onRefreshed, onNotify }: SourcesPanelProps) {
       setGitUrl("");
       setGitName("");
       setGitBranch("");
-      onNotify("Added private/team Git repo. Click Refresh Remote Sources to clone & index.");
+      onNotify("Added private/team Git repo. Click Refresh All Remote Sources to clone & index.");
     } catch (err) {
       onNotify(err instanceof Error ? err.message : String(err), "error");
     }
@@ -157,21 +158,21 @@ export function SourcesPanel({ onRefreshed, onNotify }: SourcesPanelProps) {
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="flex items-center gap-2 text-base font-semibold text-slate-100">
-              <Terminal className="h-4 w-4 text-indigo-400" />
+            <h2 className="flex items-center gap-2 text-base font-bold text-[#14161a]">
+              <Terminal className="h-4 w-4 text-[#6e7bf2]" />
               Unified Local MCP Server Setup
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[#5c6473]">
               Connect Claude Code, OpenAI Codex, and Google Antigravity to one local stdio MCP server. Automatic{" "}
-              <code className="text-slate-300">.bak</code> backups are created before writing.
+              <code className="font-mono text-[#14161a]">.bak</code> backups are created before writing.
             </p>
           </div>
-          <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-800 bg-[#11151e] px-3 py-1.5 text-xs text-slate-300">
+          <label className="ceramic-pill flex cursor-pointer items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-medium text-[#14161a]">
             <input
               type="checkbox"
               checked={antigravityPlugin}
               onChange={(e) => setAntigravityPlugin(e.target.checked)}
-              className="rounded border-slate-600 bg-slate-900"
+              className="rounded border-black/20"
             />
             Install Antigravity as native plugin (includes meta-skill)
           </label>
@@ -179,49 +180,52 @@ export function SourcesPanel({ onRefreshed, onNotify }: SourcesPanelProps) {
 
         <div className="grid gap-4 lg:grid-cols-3">
           {setupInfo.map((info) => (
-            <div key={info.agent} className="flex flex-col justify-between rounded-xl border border-slate-800 bg-[#11151e] p-4">
-              <div className="space-y-2.5">
+            <div key={info.agent} className="ceramic-card flex flex-col justify-between rounded-[20px] p-4">
+              <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className={`font-semibold ${AGENT_META[info.agent].colorClass}`}>{info.label}</span>
+                  <span className="flex items-center gap-2 font-bold text-[#14161a]">
+                    <AgentLogo agent={info.agent} className="h-5 w-5" />
+                    {info.label}
+                  </span>
                   {info.mcpConfigured ? (
-                    <span className="inline-flex items-center gap-1 rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-600/25 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
                       <CheckCircle2 className="h-3 w-3" />
                       Connected
                     </span>
                   ) : (
-                    <span className="rounded border border-slate-700 bg-slate-800 px-2 py-0.5 text-[11px] text-slate-400">
+                    <span className="rounded-full border border-black/10 bg-black/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-[#6b7280]">
                       Not Configured
                     </span>
                   )}
                 </div>
 
-                <div className="space-y-1 font-mono text-[11px] text-slate-400">
+                <div className="space-y-1 font-mono text-[11px] text-[#5c6473]">
                   <div>
-                    Skills: <span className="text-slate-200">{info.installedGlobalCount}</span> global •{" "}
-                    <span className="text-slate-200">{info.installedWorkspaceCount}</span> workspace
+                    Skills: <span className="font-semibold text-[#14161a]">{info.installedGlobalCount}</span> global •{" "}
+                    <span className="font-semibold text-[#14161a]">{info.installedWorkspaceCount}</span> workspace
                   </div>
                   <div className="truncate" title={info.mcpConfigPath}>
                     Config: {info.mcpConfigPath}
                   </div>
                 </div>
 
-                <pre className="max-h-36 overflow-auto rounded-lg border border-slate-800 bg-[#090b10] p-2.5 font-mono text-[10px] leading-relaxed text-slate-300">
+                <pre className="max-h-36 overflow-auto rounded-xl bg-[#171a22] p-3 font-mono text-[10px] leading-relaxed text-slate-200">
                   {info.configSnippet}
                 </pre>
               </div>
 
-              <div className="mt-3 flex items-center gap-2">
+              <div className="mt-3.5 flex items-center gap-2">
                 <button
                   onClick={() => void handleCopySnippet(info.agent, info.configSnippet)}
-                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-black/10 bg-white px-2.5 py-2 text-xs font-semibold text-[#14161a] hover:bg-[#f4f5f8]"
                 >
-                  {copiedAgent === info.agent ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copiedAgent === info.agent ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
                   {copiedAgent === info.agent ? "Copied" : "Copy Snippet"}
                 </button>
                 <button
                   disabled={applyingAgent === info.agent}
                   onClick={() => void handleApplyMcp(info.agent)}
-                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#14161a] px-2.5 py-2 text-xs font-semibold text-white hover:bg-[#2a2f3a] disabled:opacity-50"
                 >
                   <Wrench className="h-3.5 w-3.5" />
                   {applyingAgent === info.agent ? "Applying..." : "Apply Setup"}
@@ -236,15 +240,15 @@ export function SourcesPanel({ onRefreshed, onNotify }: SourcesPanelProps) {
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-semibold text-slate-100">Remote & Team Skill Sources</h2>
-            <p className="text-xs text-slate-400">
-              Private Git repos sync using your system <code className="text-slate-300">git</code> SSH/HTTPS credentials.
+            <h2 className="text-base font-bold text-[#14161a]">Remote & Team Skill Sources</h2>
+            <p className="text-xs text-[#5c6473]">
+              Private Git repos sync using your system <code className="font-mono text-[#14161a]">git</code> SSH/HTTPS credentials.
             </p>
           </div>
           <button
             disabled={refreshing}
             onClick={() => void handleRefreshRemote()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#6e7bf2] px-4 py-2 text-xs font-semibold text-white hover:bg-[#5865e8] disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
             {refreshing ? "Syncing Remote Catalogs..." : "Refresh All Remote Sources"}
@@ -253,9 +257,9 @@ export function SourcesPanel({ onRefreshed, onNotify }: SourcesPanelProps) {
 
         <div className="grid gap-4 lg:grid-cols-3">
           {/* Private/Team Git */}
-          <div className="rounded-xl border border-slate-800 bg-[#11151e] p-4">
-            <h3 className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-violet-300">
-              <FolderGit2 className="h-4 w-4" />
+          <div className="ceramic-card rounded-[20px] p-4">
+            <h3 className="mb-3 flex items-center gap-1.5 text-sm font-bold text-[#14161a]">
+              <FolderGit2 className="h-4 w-4 text-[#6e7bf2]" />
               Private / Team Git Repos
             </h3>
             <form onSubmit={handleAddGit} className="mb-3 space-y-2">
@@ -263,25 +267,25 @@ export function SourcesPanel({ onRefreshed, onNotify }: SourcesPanelProps) {
                 value={gitUrl}
                 onChange={(e) => setGitUrl(e.target.value)}
                 placeholder="git@github.com:org/team-skills.git"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-xl border border-black/10 bg-white px-3 py-2 text-xs text-[#14161a] placeholder:text-[#9ca3af] focus:border-[#6e7bf2] focus:outline-none"
               />
               <div className="flex gap-2">
                 <input
                   value={gitName}
                   onChange={(e) => setGitName(e.target.value)}
                   placeholder="Label (optional)"
-                  className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 placeholder:text-slate-500"
+                  className="flex-1 rounded-xl border border-black/10 bg-white px-3 py-1.5 text-xs text-[#14161a] placeholder:text-[#9ca3af]"
                 />
                 <input
                   value={gitBranch}
                   onChange={(e) => setGitBranch(e.target.value)}
                   placeholder="Branch"
-                  className="w-24 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 placeholder:text-slate-500"
+                  className="w-24 rounded-xl border border-black/10 bg-white px-2.5 py-1.5 text-xs text-[#14161a] placeholder:text-[#9ca3af]"
                 />
               </div>
               <button
                 type="submit"
-                className="inline-flex w-full items-center justify-center gap-1 rounded-lg border border-violet-500/40 bg-violet-600/20 py-1.5 text-xs font-medium text-violet-200 hover:bg-violet-600/30"
+                className="inline-flex w-full items-center justify-center gap-1 rounded-xl bg-[#6e7bf2]/15 py-2 text-xs font-semibold text-[#4956d4] hover:bg-[#6e7bf2]/25"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Add Git Repo
@@ -291,31 +295,27 @@ export function SourcesPanel({ onRefreshed, onNotify }: SourcesPanelProps) {
               {(config?.gitRepos ?? []).map((repo) => (
                 <div
                   key={repo.url}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900/60 px-2.5 py-2 text-xs"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-black/[0.06] bg-white px-3 py-2 text-xs"
                 >
                   <div className="min-w-0">
-                    <div className="font-medium text-slate-200">{repo.name}</div>
-                    <div className="truncate font-mono text-[10px] text-slate-500">{repo.url}</div>
+                    <div className="font-semibold text-[#14161a]">{repo.name}</div>
+                    <div className="truncate font-mono text-[10px] text-[#6b7280]">{repo.url}</div>
                   </div>
-                  <button
-                    onClick={() => void handleRemove(repo.url)}
-                    className="p-1 text-slate-500 hover:text-rose-400"
-                    title="Remove"
-                  >
+                  <button onClick={() => void handleRemove(repo.url)} className="p-1 text-[#9ca3af] hover:text-rose-600" title="Remove">
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
               ))}
               {config && config.gitRepos.length === 0 && (
-                <p className="text-xs text-slate-500">No private/team Git repositories added yet.</p>
+                <p className="text-xs text-[#7c828f]">No private/team Git repositories added yet.</p>
               )}
             </div>
           </div>
 
           {/* Public GitHub */}
-          <div className="rounded-xl border border-slate-800 bg-[#11151e] p-4">
-            <h3 className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-sky-300">
-              <Globe className="h-4 w-4" />
+          <div className="ceramic-card rounded-[20px] p-4">
+            <h3 className="mb-3 flex items-center gap-1.5 text-sm font-bold text-[#14161a]">
+              <Globe className="h-4 w-4 text-[#f59e0b]" />
               Public GitHub Repos
             </h3>
             <form onSubmit={handleAddGithub} className="mb-3 flex gap-2">
@@ -323,11 +323,11 @@ export function SourcesPanel({ onRefreshed, onNotify }: SourcesPanelProps) {
                 value={githubInput}
                 onChange={(e) => setGithubInput(e.target.value)}
                 placeholder="owner/repo"
-                className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+                className="flex-1 rounded-xl border border-black/10 bg-white px-3 py-2 text-xs text-[#14161a] placeholder:text-[#9ca3af] focus:border-[#6e7bf2] focus:outline-none"
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-sky-600/20 px-3 py-1.5 text-xs font-medium text-sky-200 hover:bg-sky-600/30"
+                className="inline-flex items-center gap-1 rounded-xl bg-[#f59e0b]/18 px-3 py-2 text-xs font-semibold text-[#b45309] hover:bg-[#f59e0b]/28"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Add
@@ -337,14 +337,10 @@ export function SourcesPanel({ onRefreshed, onNotify }: SourcesPanelProps) {
               {(config?.githubRepos ?? []).map((repo) => (
                 <div
                   key={repo}
-                  className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900/60 px-2.5 py-2 font-mono text-xs text-slate-200"
+                  className="flex items-center justify-between rounded-xl border border-black/[0.06] bg-white px-3 py-2 font-mono text-xs text-[#14161a]"
                 >
                   <span>{repo}</span>
-                  <button
-                    onClick={() => void handleRemove(repo)}
-                    className="p-1 text-slate-500 hover:text-rose-400"
-                    title="Remove"
-                  >
+                  <button onClick={() => void handleRemove(repo)} className="p-1 text-[#9ca3af] hover:text-rose-600" title="Remove">
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
@@ -353,9 +349,9 @@ export function SourcesPanel({ onRefreshed, onNotify }: SourcesPanelProps) {
           </div>
 
           {/* JSON Registries */}
-          <div className="rounded-xl border border-slate-800 bg-[#11151e] p-4">
-            <h3 className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-teal-300">
-              <Globe className="h-4 w-4" />
+          <div className="ceramic-card rounded-[20px] p-4">
+            <h3 className="mb-3 flex items-center gap-1.5 text-sm font-bold text-[#14161a]">
+              <Globe className="h-4 w-4 text-teal-600" />
               JSON Registries
             </h3>
             <form onSubmit={handleAddRegistry} className="mb-3 space-y-2">
@@ -363,18 +359,18 @@ export function SourcesPanel({ onRefreshed, onNotify }: SourcesPanelProps) {
                 value={regUrl}
                 onChange={(e) => setRegUrl(e.target.value)}
                 placeholder="https://example.com/skills-registry.json"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 placeholder:text-slate-500"
+                className="w-full rounded-xl border border-black/10 bg-white px-3 py-2 text-xs text-[#14161a] placeholder:text-[#9ca3af]"
               />
               <div className="flex gap-2">
                 <input
                   value={regName}
                   onChange={(e) => setRegName(e.target.value)}
                   placeholder="Registry name (optional)"
-                  className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-200 placeholder:text-slate-500"
+                  className="flex-1 rounded-xl border border-black/10 bg-white px-3 py-1.5 text-xs text-[#14161a] placeholder:text-[#9ca3af]"
                 />
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1 rounded-lg border border-teal-500/40 bg-teal-600/20 px-3 py-1.5 text-xs font-medium text-teal-200 hover:bg-teal-600/30"
+                  className="inline-flex items-center gap-1 rounded-xl bg-teal-500/15 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-500/25"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Add
@@ -385,23 +381,19 @@ export function SourcesPanel({ onRefreshed, onNotify }: SourcesPanelProps) {
               {(config?.registries ?? []).map((reg) => (
                 <div
                   key={reg.url}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900/60 px-2.5 py-2 text-xs"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-black/[0.06] bg-white px-3 py-2 text-xs"
                 >
                   <div className="min-w-0">
-                    <div className="font-medium text-slate-200">{reg.name}</div>
-                    <div className="truncate font-mono text-[10px] text-slate-500">{reg.url}</div>
+                    <div className="font-semibold text-[#14161a]">{reg.name}</div>
+                    <div className="truncate font-mono text-[10px] text-[#6b7280]">{reg.url}</div>
                   </div>
-                  <button
-                    onClick={() => void handleRemove(reg.url)}
-                    className="p-1 text-slate-500 hover:text-rose-400"
-                    title="Remove"
-                  >
+                  <button onClick={() => void handleRemove(reg.url)} className="p-1 text-[#9ca3af] hover:text-rose-600" title="Remove">
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
               ))}
               {config && config.registries.length === 0 && (
-                <p className="text-xs text-slate-500">No custom JSON registries configured.</p>
+                <p className="text-xs text-[#7c828f]">No custom JSON registries configured.</p>
               )}
             </div>
           </div>

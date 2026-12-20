@@ -58,16 +58,24 @@ export class SkillSearchService {
   readonly ctx: RuntimeContext;
   private readonly index = new SkillSearchIndex();
   private initialized = false;
+  private initPromise: Promise<void> | null = null;
 
   constructor(contextOverrides?: Partial<RuntimeContext>) {
     this.ctx = createRuntimeContext(contextOverrides);
   }
 
   async ensureLoaded(): Promise<void> {
-    if (!this.initialized) {
-      await this.refresh({ includeRemote: false });
-      this.initialized = true;
+    if (this.initialized) return;
+    if (!this.initPromise) {
+      this.initPromise = this.refresh({ includeRemote: false })
+        .then(() => {
+          this.initialized = true;
+        })
+        .finally(() => {
+          this.initPromise = null;
+        });
     }
+    await this.initPromise;
   }
 
   async refresh(options: RefreshOptions = {}): Promise<RefreshSummary> {

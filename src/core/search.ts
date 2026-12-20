@@ -11,30 +11,15 @@ interface IndexedDoc {
 }
 
 export class SkillSearchIndex {
-  private readonly miniSearch: MiniSearch<IndexedDoc>;
+  private miniSearch: MiniSearch<IndexedDoc>;
   private readonly recordsById = new Map<string, SkillRecord>();
 
   constructor(records: SkillRecord[] = []) {
-    this.miniSearch = new MiniSearch<IndexedDoc>({
-      fields: ["name", "tagsText", "description", "sourceRef", "bodyExcerpt"],
-      storeFields: ["id"],
-      searchOptions: {
-        boost: {
-          name: 4,
-          tagsText: 2.5,
-          description: 2,
-          sourceRef: 1.5,
-          bodyExcerpt: 1
-        },
-        prefix: true,
-        fuzzy: 0.2
-      }
-    });
+    this.miniSearch = createMiniSearchInstance();
     this.rebuild(records);
   }
 
   rebuild(records: SkillRecord[]): void {
-    this.miniSearch.removeAll();
     this.recordsById.clear();
 
     for (const record of records) {
@@ -52,7 +37,11 @@ export class SkillSearchIndex {
         bodyExcerpt: record.bodyExcerpt
       });
     }
-    this.miniSearch.addAll(docs);
+
+    // Build a fresh index instance so no stale internal IDs can ever collide
+    const nextIndex = createMiniSearchInstance();
+    nextIndex.addAll(docs);
+    this.miniSearch = nextIndex;
   }
 
   getById(id: string): SkillRecord | undefined {
@@ -96,6 +85,24 @@ export class SkillSearchIndex {
     const filtered = candidates.filter(({ skill }) => matchesFilters(skill, options));
     return filtered.slice(0, limit);
   }
+}
+
+function createMiniSearchInstance(): MiniSearch<IndexedDoc> {
+  return new MiniSearch<IndexedDoc>({
+    fields: ["name", "tagsText", "description", "sourceRef", "bodyExcerpt"],
+    storeFields: ["id"],
+    searchOptions: {
+      boost: {
+        name: 4,
+        tagsText: 2.5,
+        description: 2,
+        sourceRef: 1.5,
+        bodyExcerpt: 1
+      },
+      prefix: true,
+      fuzzy: 0.2
+    }
+  });
 }
 
 function matchesFilters(skill: SkillRecord, options: SearchOptions): boolean {
