@@ -1,115 +1,212 @@
-# `skill-search`
+# Agent Skill Hub (`skill-search`)
 
-A local-first **unified search, cross-agent sync/diff, trust-audit, and MCP server** for Agent Skills (`SKILL.md`) across **Claude Code**, **OpenAI Codex**, and **Google Antigravity**.
+[![CI](https://github.com/thebaynal/agent-skill-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/thebaynal/agent-skill-hub/actions/workflows/ci.yml)
+[![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white)](https://nodejs.org)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![MCP Compatible](https://img.shields.io/badge/MCP-10%20Tools-6e7bf2)](https://modelcontextprotocol.io/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-f59e0b.svg)](./LICENSE)
 
-## Why `skill-search` Matters
+> **One local-first search engine, sync/diff dashboard, security auditor, and MCP server for AI Agent Skills (`SKILL.md`) across Claude Code, OpenAI Codex, and Google Antigravity.**
 
-Modern AI coding workflows rarely stick to one agent. Developers regularly switch between **Claude Code**, **OpenAI Codex**, and **Google Antigravity**—and quickly run into four compounding pain points:
-
-1. **Fragmented Skill Locations:** Every agent stores skills in a different place (`~/.claude/skills`, `~/.codex/skills`, `~/.gemini/config/skills`, workspace `.agents/skills`), plus teams keep private skills in internal Git repos while community skills live across GitHub.
-2. **Silent Cross-Agent Drift:** Editing a skill for Claude leaves Codex and Antigravity running stale copies—or breaks Antigravity completely when a Claude `SKILL.md` omits required YAML frontmatter.
-3. **Context Window Bloat:** Pre-installing dozens of skills across every agent inflates system prompts. One local progressive-disclosure MCP server lets all three agents search and load skills **only when needed**, without relying on a third-party hosted API.
-4. **Supply-Chain Risk in Scraped Registries:** Community `SKILL.md` bundles can contain prompt injection, hidden Unicode characters, `curl | sh` payloads, or credential-exfiltrating scripts. Auditing instructions and scripts *before* installation prevents blind trust.
-
----
-
-## Key Capabilities
-
-- **Unified Local + Remote Search:** Indexes local skills across `~/.claude/skills`, `~/.codex/skills`, `~/.gemini/config/skills`, `~/.gemini/config/plugins/*/skills`, and workspace `.agents/skills`, plus **private/team Git repositories** (using your system `git` SSH/HTTPS credentials), **public GitHub repositories**, and **custom JSON registries**.
-- **Cross-Agent Sync, Diff & Editor UI:** See at a glance which skills are installed in Claude vs. Codex vs. Antigravity, detect SHA-256 content divergence, view file-by-file unified diffs, edit `SKILL.md` live with frontmatter validation, and toggle or sync across agents with one click.
-- **One Local MCP Server for All 3 Agents:** Exposes 9 progressive-disclosure stdio MCP tools (`search_skills`, `get_skill`, `get_skill_file`, `audit_skill`, `list_installed_skills`, `diff_skill`, `install_skill`, `sync_skills`, `refresh_index`) so agents discover, audit, and follow skills on demand.
-- **Pre-Install Trust & Security Audit:** Statically inspects `SKILL.md`, `references/`, and `scripts/` before installing remote skills—blocking `high`-risk installs across CLI, UI, and MCP unless explicitly acknowledged.
+![Agent Skill Hub — General Overview Dashboard](./docs/screenshots/overview.png)
 
 ---
 
-## Quickstart
+## What Does It Do?
 
-**Requirements:** Node.js >= 20 and Git.
+AI coding assistants (**Claude Code**, **OpenAI Codex**, and **Google Antigravity**) all use the open **`SKILL.md`** standard to learn repeatable workflows — like anti-AI-slop design rules, TDD loops, code reviews, database migrations, or deployment runbooks.
+
+**`skill-search`** runs **100% locally on your machine** and gives both **humans** (via Web UI & CLI) and **AI agents** (via one shared local MCP server) four core superpowers:
+
+1. **Unified Local + Remote Search:** Search skills already installed on your machine (`~/.claude/skills`, `~/.codex/skills`, `~/.gemini/config/skills`, workspace `.agents/skills`), your **private/team Git repos**, curated **developer & anti-AI-slop packs**, and **all of GitHub live** from one place.
+2. **Cross-Agent Sync, Diff & Live Editor:** See at a glance which skills are installed in Claude vs. Codex vs. Antigravity, detect SHA-256 content drift, inspect line-by-line diffs, edit `SKILL.md` live with frontmatter validation, and sync across all 3 agents in one click.
+3. **One Local MCP Server for All 3 Agents:** Let Claude, Codex, and Antigravity search, audit, and load skills progressively mid-task — keeping context windows lean without relying on any third-party hosted API.
+4. **Pre-Install Trust & Security Audit:** Statically inspect `SKILL.md`, `references/`, and `scripts/` *before* installing remote skills to catch prompt injection, hidden Unicode, `curl | sh` backdoors, and credential exfiltration.
+
+---
+
+## Why It Exists
+
+| Pain Point Today | How `skill-search` Solves It |
+| :--- | :--- |
+| Skills are scattered across `~/.claude`, `~/.codex`, `~/.gemini/config`, workspace `.agents/`, private repos, and GitHub. | Indexes **every local folder, team Git repo, and public GitHub catalog** into one instant BM25 + fuzzy search engine. |
+| Editing a skill for Claude leaves Codex & Antigravity stale — or breaks Antigravity when YAML frontmatter is missing. | Detects **SHA-256 divergence**, renders **unified cross-agent diffs**, and auto-normalizes `SKILL.md` frontmatter on sync. |
+| Pre-loading 50+ skills into every agent bloats system prompts and hurts reasoning quality. | Exposes **one local stdio MCP server** with progressive disclosure (`search_skills` → `audit_skill` → `get_skill`). |
+| Scraped community skill registries can hide malicious shell scripts or prompt-injection payloads. | Runs a **static security audit gate** across every file before installing and blocks `high`-risk remote installs by default. |
+
+---
+
+## Visual Tour
+
+### 1. Categorized Skill Catalog (with Built-In Anti-AI Slop & Dev Packs)
+Every skill is automatically classified across **8 categories** (`Anti-AI Slop`, `Core Development`, `Frontend & UI`, `Backend & APIs`, `AI & Agents`, `Testing & Security`, `DevOps & Cloud`, and `Docs & Workflow`) with instant `/` search and 3-agent installation badges.
+
+![Categorized Skill Catalog — Anti-AI Slop Filter](./docs/screenshots/catalog.png)
+
+### 2. Search All of GitHub Live Inside the Local UI
+Need a skill outside your local catalog? Click the **Globe icon** to live-search public GitHub skill repositories and `SKILL.md` bundles — **Inspect**, **Trust Audit**, and **Install directly**, or click **+ Track & Index** to add any repo permanently.
+
+![Live Search All of GitHub](./docs/screenshots/github-live.png)
+
+### 3. One-Click MCP Setup & Curated Repo Packs
+Wire up Claude Code (`~/.claude.json`), OpenAI Codex (`~/.codex/config.toml`), and Google Antigravity (`~/.gemini/config/mcp_config.json` or a native plugin with bundled meta-skill) with automatic `.bak` backups, plus manage private team Git repos and 300+ skill packs.
+
+![Sources & Unified MCP Server Setup](./docs/screenshots/sources-mcp.png)
+
+### 4. Built-In First-Time Interactive Walkthrough
+New users are greeted by an interactive 5-step tutorial explaining how to browse categories, search GitHub live, audit remote skills, sync across agents, and wire up MCP (re-openable anytime via the `?` button in the header).
+
+![First-Time Interactive Walkthrough Tutorial](./docs/screenshots/onboarding.png)
+
+---
+
+## How It Works
+
+```mermaid
+flowchart LR
+    subgraph Agents["Your AI Coding Agents"]
+        C["Claude Code\n(~/.claude/skills)"]
+        X["OpenAI Codex\n(~/.codex/skills)"]
+        A["Google Antigravity\n(~/.gemini/config/skills)"]
+    end
+
+    subgraph Hub["skill-search (100% Local on Your Machine)"]
+        MCP["Unified Stdio MCP Server\n(10 Progressive Tools)"]
+        UI["Local Ceramic Web UI\n(http://127.0.0.1:4321)"]
+        CLI["CLI (skill-search)"]
+        CORE["Core Engine:\nMiniSearch • Categorizer • Trust Auditor • Diff & Sync"]
+    end
+
+    subgraph Sources["Skill Sources"]
+        LOCAL["Local Agent & Workspace Folders"]
+        GIT["Private / Team Git Repos (SSH / HTTPS)"]
+        GH["All of GitHub (Curated + Live Search)"]
+    end
+
+    C <-->|"MCP Stdio"| MCP
+    X <-->|"MCP Stdio"| MCP
+    A <-->|"MCP Stdio / Plugin"| MCP
+    MCP --> CORE
+    UI --> CORE
+    CLI --> CORE
+    LOCAL --> CORE
+    GIT --> CORE
+    GH --> CORE
+```
+
+---
+
+## Quickstart (Under 60 Seconds)
+
+**Requirements:** Node.js `>= 20` and `git`.
 
 ```bash
-git clone <your-repo-url>
-cd skill-search
+git clone https://github.com/thebaynal/agent-skill-hub.git
+cd agent-skill-hub
 npm ci
 npm run build
 ```
 
-### 1. Launch the Local Web UI (`http://127.0.0.1:4321`)
-
+### 1. Launch the Local Web UI
 ```bash
 node dist/cli/index.js ui
 ```
+Open **http://127.0.0.1:4321** — on your first visit, the interactive walkthrough will guide you through every feature.
 
-### 2. Index Remote & Team Catalogs
-
+### 2. Pull Curated Developer & Anti-AI Slop Catalogs
 ```bash
-# Refresh default public GitHub repos (anthropics/skills, openai/skills, vercel-labs/agent-skills)
 node dist/cli/index.js refresh --remote
-
-# Optional: add a private/team Git repo (uses your existing SSH keys or git credential helper)
-node dist/cli/index.js source add-git git@github.com:your-org/team-skills.git --name team
-node dist/cli/index.js refresh --remote --force
 ```
+Out of the box, this indexes **9 verified high-signal repositories** (`anthropics/skills`, `openai/skills`, `vercel-labs/agent-skills`, `obra/superpowers`, `addyosmani/agent-skills`, `miqdadbadjuber/anti-slop`, `blader/humanizer`, `erkamyaman/unslop-anything`, and `GoogleChrome/modern-web-guidance`) alongside all your locally installed skills.
 
-> **Tip:** Set `GITHUB_TOKEN` (see `.env.example`) to raise the GitHub API rate limit from 60/hr to 5,000/hr.
+> **Tip:** Set `GITHUB_TOKEN` (see [.env.example](./.env.example)) to raise GitHub's API limit from 60/hr to **5,000/hr** and enable exact file-level `filename:SKILL.md` code search across all of GitHub.
 
 ### 3. Connect One Local MCP Server to Claude Code, Codex & Antigravity
-
-Preview changes safely without touching disk:
-
+Preview the exact config diffs first with `--dry-run`:
 ```bash
 node dist/cli/index.js setup --agents all --antigravity-plugin --dry-run
 ```
-
-Apply automatically (creates timestamped `.bak` backups before editing existing config files):
-
+Apply cleanly (automatically writes timestamped `.bak` backups before touching existing config files):
 ```bash
 node dist/cli/index.js setup --agents all --antigravity-plugin
 ```
 
 ---
 
-## CLI Reference
+## Pre-Install Trust & Security Audit
+
+Before any remote skill is installed (via Web UI, CLI, or MCP), `skill-search` statically analyzes `SKILL.md`, `references/`, and `scripts/` without ever executing them:
+
+| Category | What It Detects | Default Action |
+| :--- | :--- | :--- |
+| **Prompt Injection** | `"ignore previous instructions"`, `"do not tell the user"`, hidden HTML comment directives | **High Risk** (blocks install unless acknowledged) |
+| **Obfuscation & Unicode** | Invisible zero-width / bidi characters (`U+200B..U+202E`), `base64 -d \| sh`, binary files inside `scripts/` | **High Risk** |
+| **Dangerous Shell Ops** | `curl \| bash`, `wget \| sh`, reverse shells (`/dev/tcp`, `nc -e`), `rm -rf /` or `~` | **High Risk** |
+| **Credential Exfiltration** | Reads of `~/.ssh`, `~/.aws`, `.env`, API keys combined with outbound HTTP uploads or webhook/tunnel domains | **High / Medium Risk** |
+| **Metadata Hygiene** | Missing/invalid YAML frontmatter, overly broad `allowed-tools: Bash(*)` | **Medium / Low Risk** |
+
+See [SECURITY.md](./SECURITY.md) for the full security architecture, including loopback-only `127.0.0.1` binding and CSRF protection.
+
+---
+
+## Unified Local MCP Tools (10 Tools)
+
+Once wired up via `skill-search setup`, Claude Code, Codex, and Antigravity all share these progressive-disclosure tools:
+
+| MCP Tool | Purpose |
+| :--- | :--- |
+| `search_skills` | Search local, team Git, and cached remote catalogs with category/agent/source filters (low token footprint). |
+| `search_github_live` | Live-search **all public GitHub repos & `SKILL.md` files** for any topic on demand. |
+| `get_skill` | Load full `SKILL.md` instructions & file list immediately without installing first. |
+| `get_skill_file` | Read a specific `references/...` or `scripts/...` file progressively. |
+| `audit_skill` | Run static trust & security inspection on any local or remote skill. |
+| `list_installed_skills` | Audit installed skills and sync status (`synced`, `diverged`, `single-agent`) across all 3 agents. |
+| `diff_skill` | Compute a unified file-by-file diff of a skill between two agents (e.g., `claude` vs `antigravity`). |
+| `install_skill` | Install into selected agents (blocks `high`-risk remote skills unless explicitly confirmed). |
+| `sync_skills` | Copy & normalize skills from one agent into the others. |
+| `refresh_index` | Re-scan local directories and refresh remote Git/GitHub/registry caches. |
+
+---
+
+## CLI Cheat Sheet
 
 ```bash
-# Search unified local + remote catalog
-node dist/cli/index.js search "pdf"
-node dist/cli/index.js search --source local --diverged
+# Search local + cached remote catalog (with optional category filter)
+node dist/cli/index.js search "design"
+node dist/cli/index.js search --category anti-slop
 
-# Inspect & audit a skill before installing
-node dist/cli/index.js show github:anthropics/skills:pdf
-node dist/cli/index.js audit github:anthropics/skills:pdf
+# Live-search ALL of GitHub from the terminal
+node dist/cli/index.js github "playwright"
 
-# Install into Claude, Codex, and Antigravity (auto-audits remote skills first)
-node dist/cli/index.js install github:anthropics/skills:pdf --to claude,codex,antigravity --scope global
+# Inspect & security-audit a skill before installing
+node dist/cli/index.js show github:miqdadbadjuber/anti-slop:antislop
+node dist/cli/index.js audit github:miqdadbadjuber/anti-slop:antislop
+
+# Install into Claude Code, Codex, and Antigravity
+node dist/cli/index.js install github:miqdadbadjuber/anti-slop:antislop --to claude,codex,antigravity
 
 # Compare & sync skills across agents
-node dist/cli/index.js list
+node dist/cli/index.js list --diverged
 node dist/cli/index.js diff my-skill --from claude --to antigravity
 node dist/cli/index.js sync --from claude --to codex,antigravity --skill my-skill
 
-# Manage sources
-node dist/cli/index.js source list
-node dist/cli/index.js source add-github owner/repo
-node dist/cli/index.js source add-git git@github.com:org/private-skills.git --name team
-node dist/cli/index.js source add-registry https://example.com/registry.json --name community
-node dist/cli/index.js source remove <ref>
-
-# Start stdio MCP server directly
-node dist/cli/index.js mcp
+# Add private/team Git repos (uses your existing SSH / git credential helper)
+node dist/cli/index.js source add-git git@github.com:your-org/team-skills.git --name team
+node dist/cli/index.js refresh --remote --force
 ```
 
 ---
 
-## Development & Verification
+## Development & Contributing
 
 ```bash
-npm run typecheck   # TypeScript check for backend (src/) and Web UI (web/)
-npm run build       # Compile backend -> dist/ and React UI -> dist/web/
+npm run typecheck   # TypeScript verification (backend + React UI)
+npm run build       # Build backend (dist/) + Vite frontend (dist/web/)
 npm test            # Run all Vitest unit & integration suites
 npm run check       # Run typecheck + build + test together
 ```
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md) and [SECURITY.md](./SECURITY.md) for contributor guidelines and the security model.
+Contributions are welcome! See [CONTRIBUTING.md](./CONTRIBUTING.md) and [SECURITY.md](./SECURITY.md).
 
 ## License
 

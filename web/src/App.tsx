@@ -5,6 +5,7 @@ import {
   BarChart3,
   FolderGit2,
   Globe,
+  HelpCircle,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -13,6 +14,7 @@ import {
 import { api } from "./api";
 import { BrandMark } from "./components/AiLogos";
 import { GitHubExplorePanel } from "./components/GitHubExplorePanel";
+import { ONBOARDING_STORAGE_KEY, OnboardingTourModal } from "./components/OnboardingTourModal";
 import { OverviewDashboard } from "./components/OverviewDashboard";
 import { SkillCard } from "./components/SkillCard";
 import { SkillDetailDrawer } from "./components/SkillDetailDrawer";
@@ -61,6 +63,13 @@ export function App() {
   const [selectedSkill, setSelectedSkill] = useState<SkillRecord | null>(null);
   const [drawerTab, setDrawerTab] = useState<"preview" | "edit" | "files" | "diff" | "audit">("preview");
   const [installModalSkill, setInstallModalSkill] = useState<SkillRecord | null>(null);
+  const [showTour, setShowTour] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(ONBOARDING_STORAGE_KEY) !== "true";
+    } catch {
+      return false;
+    }
+  });
   const [toast, setToast] = useState<{ msg: string; tone: "ok" | "error" } | null>(null);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -199,6 +208,14 @@ export function App() {
               title="Sync local & remote skill catalogs"
             >
               <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin text-[#6e7bf2]" : ""}`} />
+            </button>
+
+            <button
+              onClick={() => setShowTour(true)}
+              className="ceramic-pill flex h-10 w-10 items-center justify-center rounded-full text-[#374151] transition hover:bg-white hover:text-[#14161a]"
+              title="Open interactive walkthrough tutorial"
+            >
+              <HelpCircle className="h-4 w-4" />
             </button>
 
             <button
@@ -470,6 +487,13 @@ export function App() {
           onClose={() => setInstallModalSkill(null)}
           onInstalled={fetchSkills}
           onNotify={notify}
+        />
+      )}
+
+      {showTour && (
+        <OnboardingTourModal
+          onClose={() => setShowTour(false)}
+          onNavigate={(nextView) => setView(nextView)}
         />
       )}
 

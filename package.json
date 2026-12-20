@@ -3,6 +3,14 @@
   "version": "0.1.0",
   "description": "Local-first unified search, sync, diff, trust-audit, and MCP server for Claude Code, OpenAI Codex, and Google Antigravity skills.",
   "license": "MIT",
+  "homepage": "https://github.com/thebaynal/agent-skill-hub#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thebaynal/agent-skill-hub.git"
+  },
+  "bugs": {
+    "url": "https://github.com/thebaynal/agent-skill-hub/issues"
+  },
   "type": "module",
   "keywords": [
     "mcp",
