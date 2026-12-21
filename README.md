@@ -8,6 +8,8 @@
 
 > **One local-first search engine, sync/diff dashboard, security auditor, and MCP server for AI Agent Skills (`SKILL.md`) across Claude Code, OpenAI Codex, and Google Antigravity.**
 
+[What It Does](#what-does-it-do) · [Visual Tour](#visual-tour) · [How It Works](#how-it-works) · [Quickstart](#quickstart-under-60-seconds) · [Trust Audit](#pre-install-trust--security-audit) · [MCP Tools](#unified-local-mcp-tools-10-tools) · [CLI Reference](#cli-cheat-sheet)
+
 ![Agent Skill Hub — General Overview Dashboard](./docs/screenshots/overview.png)
 
 ---
@@ -65,22 +67,22 @@ New users are greeted by an interactive 5-step tutorial explaining how to browse
 ```mermaid
 flowchart LR
     subgraph Agents["Your AI Coding Agents"]
-        C["Claude Code\n(~/.claude/skills)"]
-        X["OpenAI Codex\n(~/.codex/skills)"]
-        A["Google Antigravity\n(~/.gemini/config/skills)"]
+        C["Claude Code<br/>~/.claude/skills"]
+        X["OpenAI Codex<br/>~/.codex/skills"]
+        A["Google Antigravity<br/>~/.gemini/config/skills"]
     end
 
     subgraph Hub["skill-search (100% Local on Your Machine)"]
-        MCP["Unified Stdio MCP Server\n(10 Progressive Tools)"]
-        UI["Local Ceramic Web UI\n(http://127.0.0.1:4321)"]
-        CLI["CLI (skill-search)"]
-        CORE["Core Engine:\nMiniSearch • Categorizer • Trust Auditor • Diff & Sync"]
+        MCP["Unified Stdio MCP Server<br/>10 progressive tools"]
+        UI["Local Web UI<br/>127.0.0.1:4321"]
+        CLI["CLI: skill-search"]
+        CORE["Core Engine<br/>MiniSearch • Categorizer • Trust Auditor • Diff & Sync"]
     end
 
     subgraph Sources["Skill Sources"]
         LOCAL["Local Agent & Workspace Folders"]
-        GIT["Private / Team Git Repos (SSH / HTTPS)"]
-        GH["All of GitHub (Curated + Live Search)"]
+        GIT["Private / Team Git Repos<br/>SSH or HTTPS"]
+        GH["All of GitHub<br/>Curated + Live Search"]
     end
 
     C <-->|"MCP Stdio"| MCP

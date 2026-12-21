@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -131,8 +131,33 @@ export function OnboardingTourModal({ onClose, onNavigate }: OnboardingTourModal
     onClose();
   }
 
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        finish();
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        setStepIdx((i) => Math.min(STEPS.length - 1, i + 1));
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        setStepIdx((i) => Math.max(0, i - 1));
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14161a]/45 p-4 backdrop-blur-xs">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="skill-search interactive walkthrough"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) finish();
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#14161a]/45 p-4 backdrop-blur-xs"
+    >
       <div className="flex w-full max-w-2xl flex-col overflow-hidden rounded-[26px] border border-white bg-[#f2f3f7] shadow-[0_28px_80px_rgba(15,23,42,0.28)]">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-black/[0.06] bg-white/90 px-6 py-4">
