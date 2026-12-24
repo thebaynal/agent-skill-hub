@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { assertRealSubpath, assertSafeSubpath, getTargetSkillsDir, validateSkillName } from "./agents.js";
-import { auditSkillBundle, type SkillFileBundle } from "./audit.js";
+import { auditSkillBundle, isScript, type SkillFileBundle } from "./audit.js";
 import { ensureValidFrontmatter, validateSkillMarkdown } from "./parser.js";
 import { listSkillFiles } from "./sources/local.js";
 import {
@@ -90,11 +90,14 @@ export async function loadSkillFileBuffer(
 
 export async function loadSkillBundle(skill: SkillRecord): Promise<SkillFileBundle> {
   const localDir = resolveLocalSourceDir(skill);
-  const fileList = localDir ? await listSkillFiles(localDir) : skill.files;
-  const boundedFiles = (fileList.length > 0 ? fileList : ["SKILL.md"]).slice(0, MAX_REMOTE_FILE_COUNT);
+  const skipped: string[] = [];
+  const listed = localDir ? await listSkillFiles(localDir, localDir, 0, { count: 0, skipped }) : skill.files;
+  // SKILL.md and scripts go first, so other files cannot push them past the limit
+  const rank = (file: string) => (file === "SKILL.md" ? 0 : isScript(file) ? 1 : 2);
+  const fileList = [...new Set(["SKILL.md", ...listed])].sort((a, b) => rank(a) - rank(b));
 
   const files = new Map<string, Buffer>();
-  for (const rel of boundedFiles) {
+  for (const rel of fileList.slice(0, MAX_REMOTE_FILE_COUNT)) {
     try {
       const buf = await loadSkillFileBuffer(skill, rel);
       files.set(rel, buf);
@@ -107,7 +110,8 @@ export async function loadSkillBundle(skill: SkillRecord): Promise<SkillFileBund
   return {
     skillId: skill.id,
     skillName: skill.name,
-    files
+    files,
+    notInspected: [...skipped.sort(), ...fileList.filter((file) => !files.has(file))]
   };
 }
 

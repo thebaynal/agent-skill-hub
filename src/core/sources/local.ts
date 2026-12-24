@@ -65,11 +65,12 @@ export function computeSyncStatus(installs: SkillRecord["installs"]): SyncStatus
   return allHashes.size > 1 ? "diverged" : "synced";
 }
 
+/** Links, ignored folders and entries past the limits are added to `counter.skipped`. `.git` is not reported. */
 export async function listSkillFiles(
   skillDir: string,
   baseDir = skillDir,
   depth = 0,
-  counter: { count: number } = { count: 0 }
+  counter: { count: number; skipped?: string[] } = { count: 0 }
 ): Promise<string[]> {
   if (depth > MAX_LIST_DEPTH || counter.count >= MAX_LIST_FILES) {
     return [];
@@ -94,12 +95,15 @@ export async function listSkillFiles(
   }
 
   for (const entry of entries) {
-    if (counter.count >= MAX_LIST_FILES) break;
+    const skipDir = entry.isDirectory() && (IGNORED_DIRS.has(entry.name) || depth >= MAX_LIST_DEPTH);
     // Skip all symbolic links to prevent arbitrary host file reads and symlink-loop DoS
-    if (entry.isSymbolicLink()) continue;
+    if (skipDir || entry.isSymbolicLink() || counter.count >= MAX_LIST_FILES) {
+      const rel = path.relative(baseDir, path.join(skillDir, entry.name)).replace(/\\/g, "/");
+      if (entry.name !== ".git") counter.skipped?.push(entry.isDirectory() ? `${rel}/` : rel);
+      continue;
+    }
 
     if (entry.isDirectory()) {
-      if (IGNORED_DIRS.has(entry.name)) continue;
       const sub = await listSkillFiles(path.join(skillDir, entry.name), baseDir, depth + 1, counter);
       results.push(...sub);
     } else if (entry.isFile()) {
