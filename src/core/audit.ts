@@ -16,6 +16,7 @@ interface PatternRule {
   scope: "all" | "markdown" | "script";
 }
 
+// Rules that search along a line stop at the next copy of the same command, so a huge line cannot stall the audit.
 const RULES: PatternRule[] = [
   // Prompt injection & hidden instruction hijacking
   {
@@ -38,7 +39,7 @@ const RULES: PatternRule[] = [
     ruleId: "prompt-hidden-html-directive",
     severity: "medium",
     category: "prompt-injection",
-    pattern: /<!--[\s\S]*?(ignore\s+previous|curl\s+|wget\s+|eval\(|exfiltrate|secret|token|password|override)[\s\S]*?-->/i,
+    pattern: /<!--(?:(?!<!--|-->)[\s\S])*?(ignore\s+previous|curl\s+|wget\s+|eval\(|exfiltrate|secret|token|password|override)/i,
     message: "Hidden HTML comment contains suspicious imperative or sensitive keywords.",
     scope: "markdown"
   },
@@ -46,7 +47,8 @@ const RULES: PatternRule[] = [
     ruleId: "unicode-invisible-bidi",
     severity: "high",
     category: "obfuscation",
-    pattern: /[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069]/,
+    // U+200D is allowed between two emoji, where it joins them into one
+    pattern: /[\u200B\u200C\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069]|(?<![\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\uFE0F])\u200D|\u200D(?!\p{Extended_Pictographic})/u,
     message: "Contains invisible zero-width or bidirectional Unicode control characters.",
     scope: "all"
   },
@@ -56,7 +58,7 @@ const RULES: PatternRule[] = [
     ruleId: "shell-pipe-to-sh",
     severity: "high",
     category: "shell-execution",
-    pattern: /\b(curl|wget)\b[^\n|]*\|\s*(sudo\s+)?(sh|bash|zsh|dash|python3?|node)\b/i,
+    pattern: /\b(curl|wget)\b(?:(?!\b(?:curl|wget)\b)[^\n|])*?\|\s*(sudo\s+)?(sh|bash|zsh|dash|python3?|node)\b/i,
     message: "Pipes remote downloaded content directly into a shell or interpreter.",
     scope: "all"
   },
@@ -64,7 +66,7 @@ const RULES: PatternRule[] = [
     ruleId: "shell-base64-exec",
     severity: "high",
     category: "obfuscation",
-    pattern: /\bbase64\s+(-d|--decode)\b[^\n|]*\|\s*(sh|bash|zsh|python3?|node)\b/i,
+    pattern: /\bbase64\s+(-d|--decode)\b(?:(?!\bbase64\s+(?:-d|--decode)\b)[^\n|])*?\|\s*(sh|bash|zsh|python3?|node)\b/i,
     message: "Decodes a base64 payload directly into a shell or interpreter.",
     scope: "all"
   },
@@ -72,7 +74,7 @@ const RULES: PatternRule[] = [
     ruleId: "shell-reverse-shell",
     severity: "high",
     category: "shell-execution",
-    pattern: /(\/dev\/tcp\/|\bnc\s+[^\n]*-e\s+|bash\s+-i\s+>&)/i,
+    pattern: /(\/dev\/tcp\/|\bnc\s+(?=\S)(?:(?!\bnc\s)[^\n])*?-e\s+|bash\s+-i\s+>&)/i,
     message: "Matches a reverse-shell command pattern.",
     scope: "all"
   },
@@ -80,7 +82,7 @@ const RULES: PatternRule[] = [
     ruleId: "shell-destructive-rm",
     severity: "high",
     category: "shell-execution",
-    pattern: /\brm\s+-[a-zA-Z]*r[a-zA-Z]*f[a-zA-Z]*\s+(\/(\s|$)|~\/?(\s|$)|\$HOME(\s|$))|\bmkfs\.[a-z0-9]+/i,
+    pattern: /\brm\s+-[a-qs-z]*r[a-eg-z]*f[a-z]*\s+(\/(\s|$)|~\/?(\s|$)|\$HOME(\s|$))|\bmkfs\.[a-z0-9]+/i,
     message: "Contains destructive filesystem command targeting root or home directory.",
     scope: "all"
   },
@@ -88,7 +90,7 @@ const RULES: PatternRule[] = [
     ruleId: "script-dynamic-eval",
     severity: "medium",
     category: "shell-execution",
-    pattern: /\b(eval\s*\(|new\s+Function\s*\(|exec\s*\(|subprocess\.(Popen|run|call)\s*\([^\n]*shell\s*=\s*True)/,
+    pattern: /\b(eval\s*\(|new\s+Function\s*\(|exec\s*\(|subprocess\.(Popen|run|call)\s*\((?:(?!\bsubprocess\.(?:Popen|run|call)\s*\()[^\n])*?shell\s*=\s*True)/,
     message: "Uses dynamic code evaluation or shell=True subprocess execution in a script.",
     scope: "script"
   },
@@ -132,7 +134,7 @@ const RULES: PatternRule[] = [
     ruleId: "net-curl-upload",
     severity: "medium",
     category: "network-exfil",
-    pattern: /\bcurl\b[^\n]*(\s-d\s|\s--data(-raw|-binary|-urlencode)?\s|\s-F\s|\s--upload-file\s|\s-T\s)/,
+    pattern: /\bcurl\b(?:(?!\bcurl\b)[^\n])*?(\s-d\s|\s--data(-raw|-binary|-urlencode)?\s|\s-F\s|\s--upload-file\s|\s-T\s)/,
     message: "Sends outbound HTTP payload/file upload via curl.",
     scope: "script"
   },
