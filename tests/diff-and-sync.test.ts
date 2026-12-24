@@ -4,7 +4,6 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { installSkill } from "../src/core/installer.js";
 import { SkillSearchService } from "../src/core/service.js";
 
 const execFileAsync = promisify(execFile);
@@ -197,13 +196,23 @@ Run scripts/setup.sh
       "scripts/node_modules/helper/index.js": "1", "dist/a.js": "1", ".git/config": "1", "0-big.txt": "x".repeat(2 * 1024 * 1024 + 1),
       ...Object.fromEntries(Array.from({ length: 105 }, (_, i) => [`${100 + i}.md`, "x"])) // all sort before SKILL.md
     });
-    await writeSkill(path.join(tmpRoot, "shared"), { "__pycache__/a.py": "1" });
+    await writeSkill(path.join(tmpRoot, "shared"), {});
     await fs.symlink(path.join(tmpRoot, "shared"), path.join(skillDir, "linked"), "junction");
 
     const report = await service.audit("local:demo");
     expect(report.findings.map((f) => f.ruleId)).toEqual(["bundled-node-modules", "files-not-inspected", "shell-destructive-rm", "shell-pipe-to-sh"]);
     expect(report.findings[0].message).toContain("Installing leaves it out.");
-    expect(report.findings[1].message).toBe("12 item(s) were not inspected: dist/, linked/__pycache__/, 0-big.txt, 197.md, 198.md, …");
+    expect(report.findings[1].message).toBe("11 item(s) were not inspected: dist/, linked, 0-big.txt, 197.md, 198.md, …");
+  });
+
+  it("reports what it did not list: entries past the limit and folders that are too deep", async () => {
+    await writeSkill(path.join(homeDir, ".claude/skills/demo"), {
+      ...Object.fromEntries(Array.from({ length: 500 }, (_, i) => [`a/${i}.md`, "x"])),
+      "z.exe": "MZ"
+    });
+    await writeSkill(path.join(homeDir, ".claude/skills/deep"), { [`${"d/".repeat(14)}setup.sh`]: "x" });
+    expect((await service.audit("local:demo")).findings.map((f) => f.ruleId)).toEqual(["files-not-inspected", "bundled-executable"]);
+    expect((await service.audit("local:deep")).findings.map((f) => f.message)).toEqual([`1 item(s) were not inspected: ${"d/".repeat(13)}`]);
   });
 
   it("blocks a Git skill that ships node_modules, but not a skill you already have", async () => {
@@ -220,9 +229,5 @@ Run scripts/setup.sh
     await writeSkill(path.join(homeDir, ".claude/skills/mine"), { "node_modules/helper/index.js": "1" });
     await service.refresh();
     expect(await service.install("local:mine", { targets: ["codex"], scope: "global" })).toMatchObject({ installed: true });
-
-    // The same for the installed copy of a GitHub skill: its owner made that folder with npm install
-    const copy = { ...(await service.getSkill("local:mine"))!, id: "github:acme/skills:mine", sourceType: "github" as const };
-    expect(await installSkill({ homeDir, cwd, dataDir }, copy, { targets: ["antigravity"], scope: "global" })).toMatchObject({ installed: true });
   });
 });

@@ -1,3 +1,4 @@
+import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { AgentId, RuntimeContext, SkillScope } from "./types.js";
@@ -101,5 +102,65 @@ export function assertSafeSubpath(rootDir: string, relativePath: string): string
   if (resolvedTarget !== resolvedRoot && !resolvedTarget.startsWith(resolvedRoot + path.sep)) {
     throw new Error(`Path traversal detected: "${relativePath}" escapes "${rootDir}"`);
   }
+  return resolvedTarget;
+}
+
+/**
+ * Verifies lexical containment AND walks every existing path component from rootDir
+ * to target via lstat/realpath, rejecting symbolic links and canonical escapes.
+ */
+export async function assertRealSubpath(
+  rootDir: string,
+  relativePath: string,
+  options?: { allowMissing?: boolean }
+): Promise<string> {
+  const resolvedTarget = assertSafeSubpath(rootDir, relativePath);
+  const resolvedRoot = path.resolve(rootDir);
+  const allowMissing = options?.allowMissing === true;
+
+  let realRoot: string;
+  try {
+    const rootLstat = await fs.lstat(resolvedRoot);
+    if (rootLstat.isSymbolicLink()) {
+      throw new Error(`Symbolic link root directory is not allowed: "${rootDir}"`);
+    }
+    realRoot = await fs.realpath(resolvedRoot);
+  } catch (err: unknown) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT" && allowMissing) {
+      return resolvedTarget;
+    }
+    throw err;
+  }
+
+  const relFromRoot = path.relative(resolvedRoot, resolvedTarget);
+  if (!relFromRoot || relFromRoot === ".") {
+    return realRoot;
+  }
+
+  const segments = relFromRoot.split(path.sep).filter(Boolean);
+  let current = resolvedRoot;
+  let lastExisting = resolvedRoot;
+
+  for (const seg of segments) {
+    current = path.join(current, seg);
+    try {
+      const st = await fs.lstat(current);
+      if (st.isSymbolicLink()) {
+        throw new Error(`Symlink traversal detected: "${relativePath}" contains a symbolic link at "${seg}"`);
+      }
+      lastExisting = current;
+    } catch (err: unknown) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT" && allowMissing) {
+        break;
+      }
+      throw err;
+    }
+  }
+
+  const realExisting = await fs.realpath(lastExisting);
+  if (realExisting !== realRoot && !realExisting.startsWith(realRoot + path.sep)) {
+    throw new Error(`Canonical path traversal detected: "${relativePath}" escapes "${rootDir}"`);
+  }
+
   return resolvedTarget;
 }

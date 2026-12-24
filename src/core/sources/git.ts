@@ -5,7 +5,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { slugifySkillName } from "../agents.js";
 import { categorizeSkill } from "../categories.js";
-import { getGitReposDir } from "../config.js";
+import { getGitReposDir, validateGitBranch, validateGitRepoUrl } from "../config.js";
 import { parseSkillMarkdown } from "../parser.js";
 import type { GitRepoSource, RuntimeContext, SkillRecord } from "../types.js";
 import { createEmptyInstalls, listSkillFiles } from "./local.js";
@@ -19,13 +19,14 @@ function getRepoCheckoutDir(ctx: RuntimeContext, source: GitRepoSource): string 
   return path.join(getGitReposDir(ctx), `${safeName}-${hash}`);
 }
 
-async function runGit(args: string[], cwd?: string): Promise<string> {
-  const { stdout } = await execFileAsync("git", args, {
+async function runGit(args: string[], cwd?: string, allowFileProtocol = false): Promise<string> {
+  const { stdout } = await execFileAsync("git", ["-c", "core.symlinks=false", ...args], {
     cwd,
     timeout: 60_000,
     env: {
       ...process.env,
-      GIT_TERMINAL_PROMPT: "0"
+      GIT_TERMINAL_PROMPT: "0",
+      GIT_ALLOW_PROTOCOL: allowFileProtocol ? "https:http:ssh:file" : "https:http:ssh"
     }
   });
   return stdout.trim();
@@ -60,9 +61,14 @@ export async function syncAndIndexGitRepo(
   ctx: RuntimeContext,
   source: GitRepoSource
 ): Promise<SkillRecord[]> {
+  const safeUrl = validateGitRepoUrl(source.url, { allowLocalPath: true });
+  const isLocalAbsoluteRepo = path.isAbsolute(safeUrl);
+  const safeBranch = source.branch?.trim() ? validateGitBranch(source.branch) : undefined;
+  const safeSource: GitRepoSource = { ...source, url: safeUrl, branch: safeBranch };
+
   const reposRoot = getGitReposDir(ctx);
   await fs.mkdir(reposRoot, { recursive: true });
-  const destDir = getRepoCheckoutDir(ctx, source);
+  const destDir = getRepoCheckoutDir(ctx, safeSource);
 
   let exists = false;
   try {
@@ -74,19 +80,19 @@ export async function syncAndIndexGitRepo(
 
   if (!exists) {
     const cloneArgs = ["clone", "--depth", "1"];
-    if (source.branch) {
-      cloneArgs.push("--branch", source.branch);
+    if (safeBranch) {
+      cloneArgs.push("--branch", safeBranch);
     }
-    cloneArgs.push(source.url, destDir);
-    await runGit(cloneArgs);
+    cloneArgs.push("--", safeUrl, destDir);
+    await runGit(cloneArgs, undefined, isLocalAbsoluteRepo);
   } else {
     const fetchArgs = ["fetch", "--depth", "1", "origin"];
-    if (source.branch) fetchArgs.push(source.branch);
-    await runGit(fetchArgs, destDir);
-    await runGit(["reset", "--hard", "FETCH_HEAD"], destDir);
+    if (safeBranch) fetchArgs.push("--", safeBranch);
+    await runGit(fetchArgs, destDir, isLocalAbsoluteRepo);
+    await runGit(["reset", "--hard", "FETCH_HEAD"], destDir, isLocalAbsoluteRepo);
   }
 
-  return indexGitCheckout(destDir, source);
+  return indexGitCheckout(destDir, safeSource);
 }
 
 export async function indexExistingGitRepo(

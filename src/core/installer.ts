@@ -1,6 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { assertSafeSubpath, getTargetSkillsDir, validateSkillName } from "./agents.js";
+import { assertRealSubpath, assertSafeSubpath, getTargetSkillsDir, validateSkillName } from "./agents.js";
 import { auditSkillBundle, isScript, type SkillFileBundle } from "./audit.js";
 import { ensureValidFrontmatter, validateSkillMarkdown } from "./parser.js";
 import { listSkillFiles } from "./sources/local.js";
@@ -41,12 +41,6 @@ function resolveLocalSourceDir(skill: SkillRecord): string | undefined {
   if (skill.sourceType === "local" || skill.sourceType === "git") {
     return skill.sourcePath || skill.sourceRef;
   }
-  for (const scope of ["global", "workspace"] as const) {
-    for (const agent of ALL_AGENTS) {
-      const st = skill.installs[scope][agent];
-      if (st.installed && st.path) return st.path;
-    }
-  }
   return undefined;
 }
 
@@ -61,8 +55,11 @@ export async function loadSkillFileBuffer(
 
   const localDir = resolveLocalSourceDir(skill);
   if (localDir) {
-    const absPath = assertSafeSubpath(localDir, safeRel);
-    const stat = await fs.stat(absPath);
+    const absPath = await assertRealSubpath(localDir, safeRel);
+    const stat = await fs.lstat(absPath);
+    if (stat.isSymbolicLink() || !stat.isFile()) {
+      throw new Error(`Refusing to read non-regular or symlinked file "${safeRel}".`);
+    }
     if (stat.size > MAX_FILE_BYTES) {
       throw new Error(`File "${safeRel}" exceeds maximum allowed size (${MAX_FILE_BYTES} bytes).`);
     }
@@ -93,8 +90,8 @@ export async function loadSkillFileBuffer(
 
 export async function loadSkillBundle(skill: SkillRecord): Promise<SkillFileBundle> {
   const localDir = resolveLocalSourceDir(skill);
-  const skippedDirs: string[] = [];
-  const listed = localDir ? await listSkillFiles(localDir, localDir, skippedDirs) : skill.files;
+  const skipped: string[] = [];
+  const listed = localDir ? await listSkillFiles(localDir, localDir, 0, { count: 0, skipped }) : skill.files;
   // SKILL.md and scripts go first, so other files cannot push them past the limit
   const rank = (file: string) => (file === "SKILL.md" ? 0 : isScript(file) ? 1 : 2);
   const fileList = [...new Set(["SKILL.md", ...listed])].sort((a, b) => rank(a) - rank(b));
@@ -110,15 +107,11 @@ export async function loadSkillBundle(skill: SkillRecord): Promise<SkillFileBund
     }
   }
 
-  // In the installed copy of a remote skill, node_modules comes from its owner's npm install, not from the skill
-  const isInstalledCopy = localDir && skill.sourceType !== "local" && skill.sourceType !== "git";
-  const skipped = skippedDirs.filter((dir) => !(isInstalledCopy && dir.endsWith("node_modules/"))).sort();
-
   return {
     skillId: skill.id,
     skillName: skill.name,
     files,
-    notInspected: [...skipped, ...fileList.filter((file) => !files.has(file))]
+    notInspected: [...skipped.sort(), ...fileList.filter((file) => !files.has(file))]
   };
 }
 
@@ -162,7 +155,7 @@ export async function installSkill(
 
   for (const agent of targets) {
     const rootDir = getTargetSkillsDir(agent, options.scope, ctx);
-    const destDir = assertSafeSubpath(rootDir, skillName);
+    const destDir = await assertRealSubpath(rootDir, skillName, { allowMissing: true });
 
     if (options.overwrite !== false) {
       await fs.rm(destDir, { recursive: true, force: true });
@@ -170,7 +163,7 @@ export async function installSkill(
     await fs.mkdir(destDir, { recursive: true });
 
     for (const [relPath, buf] of bundle.files.entries()) {
-      const outPath = assertSafeSubpath(destDir, relPath);
+      const outPath = await assertRealSubpath(destDir, relPath, { allowMissing: true });
       await fs.mkdir(path.dirname(outPath), { recursive: true });
       if (relPath === "SKILL.md") {
         await fs.writeFile(outPath, normalizedSkillMd, "utf-8");
@@ -240,9 +233,9 @@ export async function saveSkillMarkdown(
   const savedTo: Array<{ agent: AgentId; path: string }> = [];
   for (const agent of Array.from(new Set(targets))) {
     const rootDir = getTargetSkillsDir(agent, scope, ctx);
-    const destDir = assertSafeSubpath(rootDir, safeName);
+    const destDir = await assertRealSubpath(rootDir, safeName, { allowMissing: true });
     await fs.mkdir(destDir, { recursive: true });
-    const skillMdPath = path.join(destDir, "SKILL.md");
+    const skillMdPath = await assertRealSubpath(destDir, "SKILL.md", { allowMissing: true });
     await fs.writeFile(skillMdPath, content.endsWith("\n") ? content : `${content}\n`, "utf-8");
     savedTo.push({ agent, path: skillMdPath });
   }
@@ -258,7 +251,8 @@ export async function syncSkillFromAgent(
   scope: SkillScope
 ): Promise<SyncResult> {
   const safeName = validateSkillName(skillName);
-  const srcDir = assertSafeSubpath(getTargetSkillsDir(fromAgent, scope, ctx), safeName);
+  const srcRoot = getTargetSkillsDir(fromAgent, scope, ctx);
+  const srcDir = await assertRealSubpath(srcRoot, safeName);
   const files = await listSkillFiles(srcDir);
   if (!files.includes("SKILL.md")) {
     throw new Error(`Skill "${safeName}" is not installed in ${fromAgent} (${scope} scope).`);
@@ -271,7 +265,10 @@ export async function syncSkillFromAgent(
 
   const fileMap = new Map<string, Buffer>();
   for (const rel of files) {
-    fileMap.set(rel, await fs.readFile(assertSafeSubpath(srcDir, rel)));
+    const srcFile = await assertRealSubpath(srcDir, rel);
+    const st = await fs.lstat(srcFile);
+    if (st.isSymbolicLink() || !st.isFile() || st.size > MAX_FILE_BYTES) continue;
+    fileMap.set(rel, await fs.readFile(srcFile));
   }
 
   const normalizedSkillMd = ensureValidFrontmatter(
@@ -282,12 +279,12 @@ export async function syncSkillFromAgent(
   const targets: Array<{ agent: AgentId; path: string }> = [];
   for (const destAgent of destinations) {
     const destRoot = getTargetSkillsDir(destAgent, scope, ctx);
-    const destDir = assertSafeSubpath(destRoot, safeName);
+    const destDir = await assertRealSubpath(destRoot, safeName, { allowMissing: true });
     await fs.rm(destDir, { recursive: true, force: true });
     await fs.mkdir(destDir, { recursive: true });
 
     for (const [rel, buf] of fileMap.entries()) {
-      const outPath = assertSafeSubpath(destDir, rel);
+      const outPath = await assertRealSubpath(destDir, rel, { allowMissing: true });
       await fs.mkdir(path.dirname(outPath), { recursive: true });
       if (rel === "SKILL.md") {
         await fs.writeFile(outPath, normalizedSkillMd, "utf-8");

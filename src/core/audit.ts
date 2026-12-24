@@ -5,7 +5,7 @@ export interface SkillFileBundle {
   skillId: string;
   skillName: string;
   files: Map<string, Buffer>;
-  /** Skipped folders (ending in "/") and files that were not loaded */
+  /** Skipped folders (ending in "/"), links, and files that were not loaded */
   notInspected?: string[];
 }
 
@@ -346,7 +346,7 @@ export function auditSkillBundle(bundle: SkillFileBundle): AuditReport {
   };
   const loaded = [...bundle.files.keys()];
   const notInspected = bundle.notInspected ?? [];
-  const inNodeModules = (file: string) => /(^|\/)node_modules\//.test(file);
+  const inNodeModules = (file: string) => /(^|\/)node_modules(\/|$)/.test(file);
   const unreadable = [...bundle.files]
     .filter(([file, buf]) => isBinaryBuffer(buf) && classifyFile(file, buf) === "other" && !isProgram(file, buf) && !MEDIA_EXTS.has(getExtension(file)))
     .map(([file]) => file);
@@ -355,7 +355,7 @@ export function auditSkillBundle(bundle: SkillFileBundle): AuditReport {
   const programs = [...skipped, ...loaded.filter((file) => !file.startsWith("scripts/"))].filter((file) => isProgram(file, bundle.files.get(file)));
 
   const nodeModules = [...loaded, ...notInspected].filter(inNodeModules);
-  const leftOut = nodeModules[0]?.endsWith("/") ? " Installing leaves it out." : "";
+  const leftOut = nodeModules.some((file) => bundle.files.has(file)) ? "" : " Installing leaves it out.";
   flagFiles(nodeModules, "bundled-node-modules", "high", `Ships a node_modules folder, which can hide code. This is only expected if you ran npm install here yourself.${leftOut}`);
   flagFiles(skipped, "files-not-inspected", "medium", `${skipped.length} item(s) were not inspected: ${firstFive(skipped)}`);
   flagFiles(programs, "bundled-executable", "high", `${programs.length} program file(s) cannot be inspected: ${firstFive(programs)}`);

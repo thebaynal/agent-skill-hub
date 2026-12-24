@@ -154,9 +154,76 @@ export async function saveConfig(ctx: RuntimeContext, config: AppConfig): Promis
   await fs.writeFile(configPath, JSON.stringify(config, null, 2) + "\n", "utf-8");
 }
 
+const SCP_GIT_URL_RE = /^[A-Za-z0-9._-]+@[A-Za-z0-9][A-Za-z0-9.-]*:[A-Za-z0-9._/@~+-]+$/;
+const SAFE_GIT_BRANCH_RE = /^[A-Za-z0-9][A-Za-z0-9._/+-]{0,127}$/;
+
+export function validateGitRepoUrl(rawUrl: string, options?: { allowLocalPath?: boolean }): string {
+  const url = rawUrl.trim();
+  if (!url) {
+    throw new Error("Git repository URL is required.");
+  }
+  if (url.startsWith("-") || /[\s\0\r\n]/.test(url) || url.includes("::")) {
+    throw new Error(`Invalid Git repository URL "${rawUrl}".`);
+  }
+
+  if (options?.allowLocalPath && path.isAbsolute(url)) {
+    return url;
+  }
+
+  if (SCP_GIT_URL_RE.test(url)) {
+    return url;
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error(
+      `Invalid Git repository URL "${rawUrl}". Use https://, http://, ssh://, or git@host:org/repo.git.`
+    );
+  }
+
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:" && parsed.protocol !== "ssh:") {
+    throw new Error(
+      `Unsupported Git protocol "${parsed.protocol}" in "${rawUrl}". Only https://, http://, ssh://, and SCP SSH URLs are allowed.`
+    );
+  }
+  if (!parsed.hostname || parsed.hostname.startsWith("-")) {
+    throw new Error(`Invalid Git repository host in "${rawUrl}".`);
+  }
+  return url;
+}
+
+export function validateGitBranch(rawBranch: string): string {
+  const branch = rawBranch.trim();
+  if (
+    !branch ||
+    branch.startsWith("-") ||
+    !SAFE_GIT_BRANCH_RE.test(branch) ||
+    branch.includes("..") ||
+    branch.includes("@{") ||
+    branch.startsWith("/") ||
+    branch.endsWith("/") ||
+    branch.endsWith(".lock")
+  ) {
+    throw new Error(`Invalid Git branch name "${rawBranch}".`);
+  }
+  return branch;
+}
+
 export async function addGithubRepo(ctx: RuntimeContext, repo: string): Promise<AppConfig> {
   const cleaned = repo.trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\.git$/, "").replace(/\/+$/, "");
-  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(cleaned)) {
+  const [owner, repoName, ...rest] = cleaned.split("/");
+  if (
+    rest.length > 0 ||
+    !owner ||
+    !repoName ||
+    owner === "." ||
+    owner === ".." ||
+    repoName === "." ||
+    repoName === ".." ||
+    !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(cleaned)
+  ) {
     throw new Error(`Invalid GitHub repository format "${repo}". Expected "owner/repo".`);
   }
   const config = await loadConfig(ctx);
@@ -167,18 +234,20 @@ export async function addGithubRepo(ctx: RuntimeContext, repo: string): Promise<
   return config;
 }
 
-export async function addGitRepo(ctx: RuntimeContext, source: GitRepoSource): Promise<AppConfig> {
-  const url = source.url.trim();
+export async function addGitRepo(
+  ctx: RuntimeContext,
+  source: GitRepoSource,
+  options?: { allowLocalPath?: boolean }
+): Promise<AppConfig> {
+  const url = validateGitRepoUrl(source.url, { allowLocalPath: options?.allowLocalPath ?? true });
+  const branch = source.branch?.trim() ? validateGitBranch(source.branch) : undefined;
   const name = source.name.trim() || deriveRepoName(url);
-  if (!url) {
-    throw new Error("Git repository URL is required.");
-  }
   const config = await loadConfig(ctx);
   const existingIdx = config.gitRepos.findIndex((r) => r.url === url || r.name === name);
   const entry: GitRepoSource = {
     name,
     url,
-    ...(source.branch?.trim() ? { branch: source.branch.trim() } : {})
+    ...(branch ? { branch } : {})
   };
   if (existingIdx >= 0) {
     config.gitRepos[existingIdx] = entry;
