@@ -1,74 +1,68 @@
-/* Hallmark · checked: 2026-12-24 · genre: modern-minimal (inferred) · shape: app screen
- * floor: 0 FAIL · fixed: 21 (4, 7a, 10a, 11, 16, 19, 20, 26a, 26b, 27, 29, 34, 39a, 40, 48, 50, 63, 64, 67, 74, 75) · structural: 1 printed (47c)
- * built: the project · redesign: polish · v2.0.0 */
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: cobalt · deal: manual · redesign: full · v2.0.0
+ * critique: removed floating ceramic shell, left icon rail, 3D medallions, and decorative port matrix; rebuilt full-bleed edge-to-edge on Cobalt paper with a search-first skill-search ledger */
 @import "tailwindcss";
 
 @theme {
-  --color-canvas: oklch(89.5% 0.008 265);
-  --color-canvas-hi: oklch(93% 0.006 265);
-  --color-canvas-lo: oklch(86.5% 0.009 265);
-  --color-shell: oklch(91.5% 0.007 265);
-  --color-surface: oklch(96.8% 0.004 265);
-  --color-surface-raised: oklch(99.2% 0.003 265);
-  --color-surface-well: oklch(93.8% 0.007 265);
+  /* Cobalt cool near-white paper & ink register */
+  --color-paper: oklch(98.6% 0.005 250);
+  --color-paper-2: oklch(96.4% 0.007 252);
+  --color-paper-3: oklch(93.4% 0.01 252);
 
-  --color-ink: oklch(19.5% 0.014 265);
-  --color-ink-2: oklch(34% 0.016 265);
-  --color-muted: oklch(45.5% 0.015 265);
+  --color-ink: oklch(21% 0.028 262);
+  --color-ink-2: oklch(36% 0.022 260);
+  --color-muted: oklch(48% 0.018 258);
 
-  --color-rule: oklch(84% 0.01 265);
-  --color-field: oklch(56% 0.014 265);
-  --color-focus: oklch(52% 0.2 268);
+  --color-rule: oklch(90% 0.009 252);
+  --color-rule-2: oklch(81% 0.013 252);
+  --color-field: oklch(68% 0.016 254);
+  --color-focus: oklch(52% 0.19 258);
 
-  --color-accent: oklch(57% 0.19 268);
-  --color-accent-strong: oklch(49% 0.2 268);
-  --color-accent-soft: oklch(94% 0.032 268);
-  --color-accent-ink: oklch(38% 0.16 268);
-  --color-on-accent: oklch(99% 0.005 268);
+  /* Electric cobalt primary signal */
+  --color-accent: oklch(52% 0.19 258);
+  --color-accent-deep: oklch(43% 0.2 262);
+  --color-accent-edge: oklch(39% 0.16 260);
+  --color-accent-2: oklch(76% 0.13 254);
+  --color-accent-wash: oklch(95.2% 0.024 256);
+  --color-accent-ink: oklch(98.6% 0.005 250);
 
-  --color-amber: oklch(72% 0.16 70);
-  --color-amber-soft: oklch(95% 0.04 75);
-  --color-amber-ink: oklch(43% 0.13 55);
+  /* Graphite surface for code, SKILL.md editor, and unified diffs */
+  --color-graphite: oklch(21% 0.024 262);
+  --color-graphite-2: oklch(26.5% 0.026 262);
+  --color-graphite-ink: oklch(93% 0.01 250);
+  --color-graphite-muted: oklch(69% 0.022 256);
 
-  --color-ok: oklch(56% 0.14 155);
-  --color-ok-soft: oklch(94.5% 0.035 155);
-  --color-ok-ink: oklch(35% 0.11 155);
+  /* Semantic status & diff tones only */
+  --color-ok: oklch(52% 0.14 155);
+  --color-ok-soft: oklch(95.5% 0.026 155);
+  --color-ok-ink: oklch(34% 0.11 155);
 
-  --color-danger: oklch(55% 0.19 22);
-  --color-danger-soft: oklch(95% 0.032 22);
-  --color-danger-ink: oklch(39% 0.15 22);
+  --color-warn: oklch(60% 0.13 70);
+  --color-warn-soft: oklch(95.8% 0.028 75);
+  --color-warn-ink: oklch(41% 0.11 58);
 
-  --color-teal-soft: oklch(94.5% 0.03 195);
-  --color-teal-ink: oklch(36% 0.09 195);
-  --color-violet-soft: oklch(94.5% 0.035 295);
-  --color-violet-ink: oklch(39% 0.14 295);
-  --color-sky-soft: oklch(94.5% 0.032 235);
-  --color-sky-ink: oklch(38% 0.12 235);
-  --color-stone-soft: oklch(93.5% 0.008 80);
-  --color-stone-ink: oklch(38% 0.015 80);
+  --color-danger: oklch(53% 0.19 22);
+  --color-danger-soft: oklch(95.5% 0.028 22);
+  --color-danger-ink: oklch(38% 0.15 22);
 
-  --color-code-bg: oklch(21.5% 0.018 265);
-  --color-code-header: oklch(26% 0.02 265);
-  --color-code-ink: oklch(92% 0.01 265);
-  --color-code-muted: oklch(75% 0.014 265);
-  --color-code-add-bg: oklch(30% 0.06 155);
-  --color-code-add-ink: oklch(82% 0.12 155);
-  --color-code-del-bg: oklch(30% 0.07 22);
-  --color-code-del-ink: oklch(83% 0.11 22);
-  --color-code-hunk-ink: oklch(79% 0.11 268);
+  --color-code-add-bg: oklch(29% 0.055 155);
+  --color-code-add-ink: oklch(83% 0.11 155);
+  --color-code-del-bg: oklch(29% 0.065 22);
+  --color-code-del-ink: oklch(84% 0.1 22);
 
-  --color-scrim: oklch(19.5% 0.014 265 / 0.42);
-  --color-brand-claude: oklch(64% 0.14 42);
-  --color-brand-claude-hi: oklch(97% 0.025 70);
-  --color-brand-claude-lo: oklch(92% 0.065 70);
-  --color-brand-agy-start: oklch(51% 0.21 268);
-  --color-brand-agy-mid: oklch(60% 0.18 268);
-  --color-brand-agy-end: oklch(74% 0.13 225);
-  --color-brand-agy-hi: oklch(96% 0.02 268);
-  --color-brand-agy-lo: oklch(91% 0.05 268);
+  /* Subtle tactile keycap face & scrim */
+  --color-key-face: oklch(99.5% 0.002 250);
+  --color-key-edge: oklch(82% 0.014 254);
+  --color-scrim: oklch(21% 0.028 262 / 0.36);
 
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  /* Agent logo brand tones */
+  --color-brand-claude: oklch(61% 0.13 42);
+  --color-brand-agy-start: oklch(48% 0.2 262);
+  --color-brand-agy-mid: oklch(56% 0.18 258);
+  --color-brand-agy-end: oklch(72% 0.13 230);
+
+  --font-display: "Familjen Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   --dur-micro: 120ms;
   --dur-short: 180ms;
@@ -87,26 +81,23 @@
 
   body {
     font-family: var(--font-sans);
-    background: radial-gradient(
-      120% 90% at 15% 0%,
-      var(--color-canvas-hi) 0%,
-      var(--color-canvas) 52%,
-      var(--color-canvas-lo) 100%
-    );
+    background-color: var(--color-paper);
     color: var(--color-ink);
     caret-color: var(--color-accent);
-    scrollbar-color: var(--color-field) transparent;
+    scrollbar-color: var(--color-rule-2) transparent;
     min-height: 100vh;
   }
 
   ::selection {
-    background: color-mix(in oklch, var(--color-accent) 22%, transparent);
+    background: color-mix(in oklch, var(--color-accent) 20%, transparent);
     color: var(--color-ink);
   }
 
   h1,
   h2,
   h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.022em;
     overflow-wrap: break-word;
     min-width: 0;
     text-wrap: balance;
@@ -137,13 +128,13 @@
   input,
   textarea {
     outline: 2px solid transparent;
-    outline-offset: -3px;
+    outline-offset: -2px;
   }
 
   input:focus-visible,
   textarea:focus-visible {
     outline: 2px solid var(--color-focus);
-    outline-offset: -3px;
+    outline-offset: -2px;
   }
 
   button:active:not(:disabled),
@@ -155,84 +146,60 @@
   input:disabled,
   select:disabled,
   textarea:disabled {
-    opacity: 0.55;
+    opacity: 0.5;
     cursor: not-allowed;
     transform: none;
   }
 }
 
-.ceramic-shell {
-  background: linear-gradient(
-    145deg,
-    var(--color-canvas-hi) 0%,
-    var(--color-shell) 50%,
-    var(--color-canvas-lo) 100%
-  );
-  box-shadow:
-    0 20px 56px oklch(19.5% 0.014 265 / 0.11),
-    inset 0 1px 0 oklch(99.2% 0.003 265 / 0.78);
+/* Cobalt tactile button accents (flat keycap bottom edge, zero gradient) */
+.btn-primary {
+  background-color: var(--color-accent);
+  color: var(--color-accent-ink);
+  border: 1px solid var(--color-accent-edge);
+  box-shadow: 0 2px 0 0 var(--color-accent-edge);
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    transform var(--dur-micro) var(--ease-out),
+    box-shadow var(--dur-micro) var(--ease-out);
 }
 
-.ceramic-card {
-  background: var(--color-surface);
-  border: 1px solid oklch(99.2% 0.003 265 / 0.85);
-  box-shadow:
-    0 6px 20px oklch(19.5% 0.014 265 / 0.045),
-    0 1px 2px oklch(19.5% 0.014 265 / 0.04);
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--color-accent-deep);
 }
 
-.ceramic-pill {
-  background: var(--color-surface-raised);
-  border: 1px solid var(--color-rule);
-  box-shadow:
-    0 3px 10px oklch(19.5% 0.014 265 / 0.05),
-    0 1px 2px oklch(19.5% 0.014 265 / 0.03);
+.btn-primary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: none;
 }
 
-.ceramic-medallion {
-  background: linear-gradient(
-    145deg,
-    var(--color-surface-raised) 0%,
-    var(--color-surface) 58%,
-    var(--color-surface-well) 100%
-  );
-  border: 1px solid oklch(99.2% 0.003 265 / 0.92);
-  box-shadow:
-    0 12px 26px oklch(19.5% 0.014 265 / 0.09),
-    0 2px 6px oklch(19.5% 0.014 265 / 0.04),
-    inset 0 1px 1px oklch(99.2% 0.003 265 / 0.9);
+.btn-secondary {
+  background-color: var(--color-key-face);
+  color: var(--color-ink);
+  border: 1px solid var(--color-rule-2);
+  box-shadow: 0 1px 0 0 var(--color-key-edge);
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out),
+    transform var(--dur-micro) var(--ease-out),
+    box-shadow var(--dur-micro) var(--ease-out);
 }
 
-.bar-amber {
-  background: linear-gradient(
-    180deg,
-    color-mix(in oklch, var(--color-amber) 34%, transparent) 0%,
-    color-mix(in oklch, var(--color-amber) 5%, transparent) 100%
-  );
-  border-top: 3px solid var(--color-amber);
+.btn-secondary:hover:not(:disabled) {
+  background-color: var(--color-paper-2);
+  border-color: var(--color-field);
 }
 
-.bar-periwinkle {
-  background: linear-gradient(
-    180deg,
-    color-mix(in oklch, var(--color-accent) 34%, transparent) 0%,
-    color-mix(in oklch, var(--color-accent) 5%, transparent) 100%
-  );
-  border-top: 3px solid var(--color-accent);
+.btn-secondary:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: none;
 }
 
-.bar-neutral {
-  background: linear-gradient(
-    180deg,
-    var(--color-surface-raised) 0%,
-    color-mix(in oklch, var(--color-surface) 30%, transparent) 100%
-  );
-  border-top: 2px solid var(--color-surface-raised);
-}
-
+/* Markdown preview inside SkillDetailDrawer */
 .markdown-preview h1 {
-  font-size: 1.35rem;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 600;
   color: var(--color-ink);
   margin-top: 1.15rem;
   margin-bottom: 0.6rem;
@@ -241,15 +208,17 @@
 }
 
 .markdown-preview h2 {
-  font-size: 1.1rem;
+  font-family: var(--font-display);
+  font-size: 1.075rem;
   font-weight: 600;
   color: var(--color-ink);
-  margin-top: 1.1rem;
+  margin-top: 1.05rem;
   margin-bottom: 0.45rem;
 }
 
 .markdown-preview h3 {
-  font-size: 0.975rem;
+  font-family: var(--font-display);
+  font-size: 0.95rem;
   font-weight: 600;
   color: var(--color-ink-2);
   margin-top: 0.85rem;
@@ -282,17 +251,18 @@
 }
 
 .markdown-preview code {
-  background: var(--color-surface-well);
-  color: var(--color-accent-ink);
-  padding: 0.1rem 0.35rem;
-  border-radius: 0.35rem;
+  background: var(--color-paper-2);
+  color: var(--color-accent-deep);
+  border: 1px solid var(--color-rule);
+  padding: 0.08rem 0.32rem;
+  border-radius: 4px;
   font-size: 0.85em;
 }
 
 .markdown-preview pre {
-  background: var(--color-code-bg);
-  border: 1px solid var(--color-code-header);
-  border-radius: 0.75rem;
+  background: var(--color-graphite);
+  border: 1px solid var(--color-graphite-2);
+  border-radius: 6px;
   padding: 0.9rem 1rem;
   overflow-x: auto;
   margin-bottom: 0.85rem;
@@ -300,12 +270,13 @@
 
 .markdown-preview pre code {
   background: transparent;
-  color: var(--color-code-ink);
+  border: 0;
+  color: var(--color-graphite-ink);
   padding: 0;
 }
 
 .markdown-preview blockquote {
-  border-left: 3px solid var(--color-accent);
+  border-left: 2px solid var(--color-accent);
   padding-left: 0.85rem;
   color: var(--color-muted);
   margin-bottom: 0.75rem;

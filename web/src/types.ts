@@ -22,47 +22,47 @@ export interface CategoryMeta {
 
 export const CATEGORY_META: Record<
   SkillCategory,
-  { label: string; shortLabel: string; pillClass: string }
+  { label: string; shortLabel: string; tagClass: string }
 > = {
   "anti-slop": {
     label: "Anti-AI Slop",
     shortLabel: "Anti-Slop",
-    pillClass: "bg-amber-soft text-amber-ink border-amber/35"
+    tagClass: "border-accent/35 bg-accent-wash text-accent-deep"
   },
   development: {
     label: "Core Development",
     shortLabel: "Development",
-    pillClass: "bg-surface-well text-ink border-rule"
+    tagClass: "border-rule bg-paper-2 text-ink-2"
   },
   "frontend-ui": {
     label: "Frontend & UI",
     shortLabel: "Frontend & UI",
-    pillClass: "bg-accent-soft text-accent-ink border-accent/35"
+    tagClass: "border-rule bg-paper-2 text-ink-2"
   },
   "backend-api": {
     label: "Backend & APIs",
     shortLabel: "Backend",
-    pillClass: "bg-teal-soft text-teal-ink border-teal-ink/25"
+    tagClass: "border-rule bg-paper-2 text-ink-2"
   },
   "ai-agents": {
     label: "AI & Agents",
     shortLabel: "AI & Agents",
-    pillClass: "bg-violet-soft text-violet-ink border-violet-ink/25"
+    tagClass: "border-rule bg-paper-2 text-ink-2"
   },
   "testing-security": {
     label: "Testing & Security",
     shortLabel: "Testing & Sec",
-    pillClass: "bg-danger-soft text-danger-ink border-danger/30"
+    tagClass: "border-rule bg-paper-2 text-ink-2"
   },
   "devops-cloud": {
     label: "DevOps & Cloud",
     shortLabel: "DevOps",
-    pillClass: "bg-sky-soft text-sky-ink border-sky-ink/25"
+    tagClass: "border-rule bg-paper-2 text-ink-2"
   },
   "docs-workflow": {
     label: "Docs & Workflow",
     shortLabel: "Docs & Flow",
-    pillClass: "bg-stone-soft text-stone-ink border-stone-ink/25"
+    tagClass: "border-rule bg-paper-2 text-ink-2"
   }
 };
 
@@ -84,30 +84,26 @@ export const AGENT_META: Record<
   {
     label: string;
     short: string;
-    colorClass: string;
-    badgeClass: string;
+    activeClass: string;
     subtitle: string;
   }
 > = {
   claude: {
     label: "Claude Code",
     short: "Claude",
-    colorClass: "text-amber-ink",
-    badgeClass: "bg-amber-soft text-amber-ink border-amber/35",
+    activeClass: "border-accent/35 bg-accent-wash text-accent-deep",
     subtitle: "~/.claude/skills"
   },
   codex: {
     label: "OpenAI Codex",
     short: "Codex",
-    colorClass: "text-ink",
-    badgeClass: "bg-surface-well text-ink border-rule",
+    activeClass: "border-accent/35 bg-accent-wash text-accent-deep",
     subtitle: "~/.codex/skills"
   },
   antigravity: {
     label: "Antigravity",
     short: "Antigravity",
-    colorClass: "text-accent-ink",
-    badgeClass: "bg-accent-soft text-accent-ink border-accent/35",
+    activeClass: "border-accent/35 bg-accent-wash text-accent-deep",
     subtitle: "~/.gemini/config/skills"
   }
 };

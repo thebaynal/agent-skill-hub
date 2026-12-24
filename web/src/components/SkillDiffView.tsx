@@ -67,13 +67,13 @@ export function SkillDiffView({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface-raised p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule pb-3">
         <div className="flex flex-wrap items-center gap-2">
           <select
             aria-label="Source agent"
             value={fromAgent}
             onChange={(e) => setFromAgent(e.target.value as AgentId)}
-            className="rounded-xl border border-field bg-surface px-2.5 py-1.5 text-xs font-medium text-ink"
+            className="h-8 rounded-md border border-rule-2 bg-key-face px-2.5 text-xs font-medium text-ink"
           >
             {ALL_AGENTS.map((a) => (
               <option key={a} value={a}>
@@ -86,7 +86,7 @@ export function SkillDiffView({
             aria-label="Target agent"
             value={toAgent}
             onChange={(e) => setToAgent(e.target.value as AgentId)}
-            className="rounded-xl border border-field bg-surface px-2.5 py-1.5 text-xs font-medium text-ink"
+            className="h-8 rounded-md border border-rule-2 bg-key-face px-2.5 text-xs font-medium text-ink"
           >
             {ALL_AGENTS.map((a) => (
               <option key={a} value={a}>
@@ -98,7 +98,7 @@ export function SkillDiffView({
             aria-label="Diff scope"
             value={scope}
             onChange={(e) => setScope(e.target.value as SkillScope)}
-            className="rounded-xl border border-field bg-surface px-2.5 py-1.5 text-xs font-medium text-ink"
+            className="h-8 rounded-md border border-rule-2 bg-key-face px-2.5 text-xs font-medium text-ink"
           >
             <option value="global">Global</option>
             <option value="workspace">Workspace</option>
@@ -109,7 +109,7 @@ export function SkillDiffView({
           type="button"
           disabled={syncing || !diff || diff.identical}
           onClick={pushLeftToRight}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-on-accent transition-colors hover:bg-accent-strong"
+          className="btn-primary inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium whitespace-nowrap"
         >
           {syncing ? <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : null}
           Push {AGENT_META[fromAgent].short} to {AGENT_META[toAgent].short}
@@ -118,13 +118,13 @@ export function SkillDiffView({
 
       {loading && <div className="text-xs text-muted">Computing diff…</div>}
       {error && (
-        <div className="rounded-xl border border-amber/40 bg-amber-soft p-3 text-xs font-medium text-amber-ink">
+        <div className="rounded-md border border-warn/35 bg-warn-soft p-3 text-xs font-medium text-warn-ink">
           {error}
         </div>
       )}
 
       {diff && diff.identical && (
-        <div className="flex items-center gap-2 rounded-xl border border-ok/30 bg-ok-soft p-4 text-xs font-medium text-ok-ink">
+        <div className="flex items-center gap-2 rounded-md border border-ok/30 bg-ok-soft p-3.5 text-xs font-medium text-ok-ink">
           <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
           All {diff.files.length} file(s) are identical between {AGENT_META[fromAgent].label} and{" "}
           {AGENT_META[toAgent].label}.
@@ -134,18 +134,18 @@ export function SkillDiffView({
       {diff && !diff.identical && (
         <div className="space-y-3">
           {diff.files.map((file) => (
-            <div key={file.file} className="overflow-hidden rounded-2xl bg-code-bg">
-              <div className="flex items-center justify-between border-b border-code-header bg-code-header px-3.5 py-2 text-xs">
-                <span className="font-mono text-code-ink">{file.file}</span>
+            <div key={file.file} className="overflow-hidden rounded-md border border-graphite-2 bg-graphite">
+              <div className="flex items-center justify-between border-b border-graphite-2 bg-graphite-2 px-3.5 py-2 text-xs">
+                <span className="font-mono text-graphite-ink">{file.file}</span>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ${
+                  className={`rounded-sm px-2 py-0.5 text-[11px] font-medium capitalize ${
                     file.status === "modified"
-                      ? "bg-amber-soft text-amber-ink"
+                      ? "bg-warn-soft text-warn-ink"
                       : file.status === "added"
                         ? "bg-ok-soft text-ok-ink"
                         : file.status === "removed"
                           ? "bg-danger-soft text-danger-ink"
-                          : "bg-surface-well text-ink-2"
+                          : "bg-paper-2 text-ink-2"
                   }`}
                 >
                   {file.status}
@@ -154,10 +154,10 @@ export function SkillDiffView({
               {file.patch && (
                 <pre className="overflow-x-auto p-3.5 text-xs leading-relaxed">
                   {file.patch.split("\n").map((line, i) => {
-                    let cls = "text-code-muted";
+                    let cls = "text-graphite-muted";
                     if (line.startsWith("+") && !line.startsWith("+++")) cls = "bg-code-add-bg text-code-add-ink";
                     else if (line.startsWith("-") && !line.startsWith("---")) cls = "bg-code-del-bg text-code-del-ink";
-                    else if (line.startsWith("@@")) cls = "text-code-hunk-ink";
+                    else if (line.startsWith("@@")) cls = "text-accent-2";
                     return (
                       <div key={i} className={`px-1 ${cls}`}>
                         {line || " "}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, ExternalLink, Globe, Loader2, Plus, Search, Sparkles, Star } from "lucide-react";
+import { Check, ExternalLink, Globe, Loader2, Plus, Search, Star } from "lucide-react";
 import { api } from "../api";
 import type { LiveGitHubSearchResult, SkillRecord } from "../types";
 import { SkillCard } from "./SkillCard";
@@ -79,29 +79,29 @@ export function GitHubExplorePanel({
   }
 
   return (
-    <div className="space-y-5">
-      {/* Live GitHub Search Box */}
-      <div className="ceramic-card rounded-[22px] p-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="flex items-center gap-2 text-base font-bold text-ink">
-              <Globe className="h-4 w-4 text-accent" aria-hidden="true" />
-              Search all of GitHub for agent skills
-            </h2>
-            <p className="text-xs text-ink-2">
-              Live-query any public GitHub skill repository or <code className="font-mono">SKILL.md</code> bundle to
-              inspect, audit, and install directly to Claude, Codex, or Antigravity.
+    <div className="space-y-7">
+      {/* Unenclosed search header */}
+      <div className="space-y-4 border-b border-rule pb-5">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="space-y-1">
+            <h1 className="text-2xl font-semibold text-ink sm:text-[28px]">GitHub Live</h1>
+            <p className="text-sm text-muted">
+              Query public GitHub repositories and <code className="font-mono text-ink-2">SKILL.md</code> bundles live
+              to inspect, audit, and install directly.
             </p>
           </div>
           {result && (
             <span
               role="status"
-              className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
-                result.authenticated ? "bg-ok-soft text-ok-ink" : "bg-surface-well text-ink-2"
+              className={`inline-flex items-center gap-1.5 text-xs font-medium ${
+                result.authenticated ? "text-ok-ink" : "text-muted"
               }`}
             >
-              {result.authenticated ? "Code and repo search (auth)" : "Live repo search"}
-              {typeof result.rateLimitRemaining === "number" ? ` (${result.rateLimitRemaining} left)` : ""}
+              <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{result.authenticated ? "Code and repo search (authenticated)" : "Live repo search"}</span>
+              {typeof result.rateLimitRemaining === "number" ? (
+                <span className="font-mono text-[11px] tabular-nums">({result.rateLimitRemaining} left)</span>
+              ) : null}
             </span>
           )}
         </div>
@@ -111,11 +111,11 @@ export function GitHubExplorePanel({
             e.preventDefault();
             void runSearch(query);
           }}
-          className="flex flex-wrap gap-2"
+          className="flex flex-col gap-2 sm:flex-row"
         >
-          <div className="relative min-w-[240px] flex-1">
+          <div className="relative flex-1">
             <Search
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
               aria-hidden="true"
             />
             <input
@@ -123,25 +123,25 @@ export function GitHubExplorePanel({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="anti-slop, playwright, rust, stripe, nextjs…"
-              className="w-full rounded-xl border border-field bg-surface-raised py-2.5 pl-10 pr-4 text-sm text-ink placeholder:text-muted"
+              className="h-10 w-full rounded-md border border-rule-2 bg-key-face pl-9 pr-4 text-sm text-ink placeholder:text-muted transition-colors focus:border-accent"
             />
           </div>
           <button
             disabled={loading}
             type="submit"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-5 py-2.5 text-xs font-semibold whitespace-nowrap text-on-accent transition-colors hover:bg-ink-2"
+            className="btn-primary inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-md px-5 text-xs font-medium whitespace-nowrap"
           >
             {loading ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
             ) : (
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              <Globe className="h-3.5 w-3.5" aria-hidden="true" />
             )}
             {loading ? "Searching GitHub…" : "Search GitHub"}
           </button>
         </form>
 
-        <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-semibold text-muted">Quick explore:</span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs font-medium text-muted">Topics:</span>
           {QUICK_TOPICS.map((topic) => (
             <button
               key={topic}
@@ -150,10 +150,10 @@ export function GitHubExplorePanel({
                 setQuery(topic);
                 void runSearch(topic);
               }}
-              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+              className={`h-7 rounded-md border px-2 text-xs font-medium transition-colors ${
                 query === topic
-                  ? "border-accent bg-accent-soft text-accent-ink"
-                  : "border-rule bg-surface-raised text-ink-2 hover:text-ink"
+                  ? "border-accent bg-accent-wash text-accent-deep"
+                  : "border-rule bg-paper text-ink-2 hover:border-rule-2 hover:text-ink"
               }`}
             >
               {topic}
@@ -162,45 +162,54 @@ export function GitHubExplorePanel({
         </div>
 
         {result?.warning && (
-          <div className="mt-3 rounded-xl bg-amber-soft px-3.5 py-2 text-[11px] text-amber-ink">{result.warning}</div>
+          <div className="rounded-md border border-warn/35 bg-warn-soft px-3.5 py-2 text-xs text-warn-ink">
+            {result.warning}
+          </div>
         )}
       </div>
 
       {loading ? (
-        <div className="ceramic-card rounded-[20px] p-12 text-center text-sm text-ink-2">
-          <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin text-accent" aria-hidden="true" />
-          Querying GitHub repositories and inspecting live SKILL.md bundles…
+        <div aria-busy="true" aria-label="Searching GitHub" className="divide-y divide-rule border-y border-rule">
+          {Array.from({ length: 5 }).map((_, idx) => (
+            <div key={idx} className="flex items-center justify-between gap-4 py-4">
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="h-4 w-56 animate-pulse rounded-xs bg-paper-3" />
+                <div className="h-3 w-96 max-w-full animate-pulse rounded-xs bg-paper-2" />
+              </div>
+              <div className="h-8 w-28 animate-pulse rounded-md bg-paper-2" />
+            </div>
+          ))}
         </div>
       ) : result ? (
         <>
           {result.repos.length > 0 && (
-            <section className="space-y-2.5">
-              <h3 className="text-xs font-semibold text-ink-2">
-                Matching GitHub skill repositories ({result.repos.length})
-              </h3>
-              <div className="grid gap-3 md:grid-cols-2">
+            <section className="space-y-3">
+              <h2 className="text-sm font-semibold text-ink">
+                Matching repositories <span className="font-mono text-xs font-normal text-muted">({result.repos.length})</span>
+              </h2>
+              <div className="divide-y divide-rule border-y border-rule">
                 {result.repos.map((repo) => (
                   <div
                     key={repo.repo}
-                    className="ceramic-card flex items-start justify-between gap-3 rounded-2xl p-3.5"
+                    className="flex flex-col justify-between gap-3 py-3.5 transition-colors hover:bg-paper-2/60 sm:flex-row sm:items-center"
                   >
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2.5">
                         <a
                           href={repo.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 font-mono text-xs font-bold text-ink transition-colors hover:text-accent-ink"
+                          className="inline-flex items-center gap-1 font-mono text-xs font-medium text-ink underline decoration-rule-2 underline-offset-2 transition-colors hover:text-accent-deep hover:decoration-accent"
                         >
                           {repo.repo}
                           <ExternalLink className="h-3 w-3 opacity-70" aria-hidden="true" />
                         </a>
-                        <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-soft px-2 py-0.5 text-[11px] font-semibold text-amber-ink tabular-nums">
-                          <Star className="h-3 w-3 fill-current" aria-hidden="true" />
+                        <span className="inline-flex items-center gap-1 font-mono text-[11px] text-ink-2 tabular-nums">
+                          <Star className="h-3 w-3 text-muted" aria-hidden="true" />
                           {repo.stars.toLocaleString()}
                         </span>
                         {typeof repo.skillCount === "number" && repo.skillCount > 0 && (
-                          <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-ink tabular-nums">
+                          <span className="rounded-sm border border-accent/30 bg-accent-wash px-1.5 py-0.5 font-mono text-[11px] text-accent-deep tabular-nums">
                             {repo.skillCount} SKILL.md
                           </span>
                         )}
@@ -212,10 +221,10 @@ export function GitHubExplorePanel({
                       type="button"
                       disabled={repo.tracked || trackingRepo === repo.repo}
                       onClick={() => void handleTrackRepo(repo.repo)}
-                      className={`inline-flex shrink-0 items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                      className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-3 text-xs font-medium whitespace-nowrap transition-colors ${
                         repo.tracked
                           ? "border border-ok/30 bg-ok-soft text-ok-ink"
-                          : "bg-accent text-on-accent hover:bg-accent-strong"
+                          : "btn-secondary"
                       }`}
                     >
                       {repo.tracked ? (
@@ -241,17 +250,17 @@ export function GitHubExplorePanel({
             </section>
           )}
 
-          <section className="space-y-2.5">
-            <h3 className="text-xs font-semibold text-ink-2">
-              Live discovered skills ({result.skills.length}): inspect, audit, and install directly
-            </h3>
+          <section className="space-y-3">
+            <h2 className="text-sm font-semibold text-ink">
+              Discovered skills <span className="font-mono text-xs font-normal text-muted">({result.skills.length})</span>
+            </h2>
             {result.skills.length === 0 ? (
-              <div className="ceramic-card rounded-[20px] p-10 text-center text-xs text-ink-2">
-                No SKILL.md files were detected in the top matching repositories for “{result.query}”. Track a repository
-                above or refine your query.
+              <div className="border-y border-rule py-10 text-center text-xs text-muted">
+                No SKILL.md files were detected in the top matching repositories for "{result.query}". Track a
+                repository above or refine your query.
               </div>
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
                 {result.skills.map((skill) => (
                   <SkillCard
                     key={skill.id}

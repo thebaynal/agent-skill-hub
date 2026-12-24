@@ -98,107 +98,130 @@ export function SyncMatrix({ skills, onRefresh, onInspect, onNotify }: SyncMatri
   }
 
   return (
-    <div className="space-y-4">
-      <div className="ceramic-card flex flex-wrap items-center justify-between gap-3 rounded-[20px] p-4">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-ink-2">Scope:</span>
-          {(["global", "workspace"] as SkillScope[]).map((sc) => (
-            <button
-              key={sc}
-              type="button"
-              onClick={() => setScope(sc)}
-              className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold capitalize whitespace-nowrap transition-colors ${
-                scope === sc
-                  ? "bg-ink text-on-accent"
-                  : "border border-rule bg-surface-raised text-ink-2 hover:text-ink"
-              }`}
-            >
-              {sc}
-            </button>
-          ))}
+    <div className="space-y-6">
+      {/* Unenclosed view header & scope/bulk bar */}
+      <div className="flex flex-col justify-between gap-4 border-b border-rule pb-5 lg:flex-row lg:items-end">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold text-ink sm:text-[28px]">Sync &amp; Diff</h1>
+          <p className="text-sm text-muted">
+            Compare SHA-256 hashes across Claude Code, OpenAI Codex, and Antigravity, diff diverged copies, or toggle
+            installs per agent.
+          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="bulk-sync-source" className="text-xs text-ink-2">
-            Sync all from:
-          </label>
-          <select
-            id="bulk-sync-source"
-            value={bulkFrom}
-            onChange={(e) => setBulkFrom(e.target.value as AgentId)}
-            className="rounded-xl border border-field bg-surface-raised px-3 py-1.5 text-xs font-medium text-ink"
-          >
-            {ALL_AGENTS.map((a) => (
-              <option key={a} value={a}>
-                {AGENT_META[a].label}
-              </option>
+        <div className="flex flex-wrap items-center gap-3">
+          <div role="group" aria-label="Install scope" className="inline-flex overflow-hidden rounded-md border border-rule-2">
+            {(["global", "workspace"] as SkillScope[]).map((sc) => (
+              <button
+                key={sc}
+                type="button"
+                onClick={() => setScope(sc)}
+                className={`h-8 px-3 text-xs font-medium capitalize whitespace-nowrap transition-colors ${
+                  scope === sc
+                    ? "bg-accent-wash text-accent-deep"
+                    : "bg-paper text-ink-2 hover:bg-paper-2 hover:text-ink"
+                }`}
+              >
+                {sc}
+              </button>
             ))}
-          </select>
-          <button
-            type="button"
-            disabled={busyKey === "bulk"}
-            onClick={syncAllFromAgent}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-on-accent transition-colors hover:bg-accent-strong"
-          >
-            <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            {busyKey === "bulk" ? "Syncing…" : "Sync all to other agents"}
-          </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="bulk-sync-source" className="text-xs text-muted">
+              Sync all from
+            </label>
+            <select
+              id="bulk-sync-source"
+              value={bulkFrom}
+              onChange={(e) => setBulkFrom(e.target.value as AgentId)}
+              className="h-8 rounded-md border border-rule-2 bg-key-face px-2.5 text-xs font-medium text-ink"
+            >
+              {ALL_AGENTS.map((a) => (
+                <option key={a} value={a}>
+                  {AGENT_META[a].label}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              disabled={busyKey === "bulk"}
+              onClick={syncAllFromAgent}
+              className="btn-primary inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-medium whitespace-nowrap"
+            >
+              <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              {busyKey === "bulk" ? "Syncing…" : "Sync to others"}
+            </button>
+          </div>
         </div>
       </div>
 
       {visibleSkills.length === 0 ? (
-        <div className="ceramic-card rounded-[20px] p-10 text-center text-sm text-ink-2">
-          No locally installed skills detected in <span className="font-mono font-semibold text-ink">{scope}</span>{" "}
-          scope yet.
+        <div className="border-y border-rule py-12 text-center text-sm text-muted">
+          No locally installed skills detected in <span className="font-mono font-medium text-ink">{scope}</span> scope
+          yet.
         </div>
       ) : (
-        <div className="ceramic-card overflow-x-auto rounded-[20px]">
+        <div className="overflow-x-auto border-y border-rule">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
-              <tr className="border-b border-rule bg-surface-raised/80 text-xs font-semibold text-muted">
-                <th className="px-4 py-3.5">Skill</th>
-                <th className="px-4 py-3.5">Status</th>
+              <tr className="border-b border-rule text-xs font-medium text-muted">
+                <th scope="col" className="py-2.5 pr-4 font-[var(--font-display)] font-medium">
+                  Skill
+                </th>
+                <th scope="col" className="py-2.5 pr-4 font-[var(--font-display)] font-medium">
+                  Status
+                </th>
                 {ALL_AGENTS.map((agent) => (
-                  <th key={agent} className="px-4 py-3.5 text-center">
+                  <th
+                    key={agent}
+                    scope="col"
+                    className="py-2.5 px-3 text-center font-[var(--font-display)] font-medium"
+                  >
                     <span className="inline-flex items-center gap-1.5 text-ink">
                       <AgentLogo agent={agent} className="h-4 w-4" />
                       {AGENT_META[agent].short}
                     </span>
                   </th>
                 ))}
-                <th className="px-4 py-3.5 text-right">Actions</th>
+                <th scope="col" className="py-2.5 pl-4 text-right font-[var(--font-display)] font-medium">
+                  Actions
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-rule/70">
+            <tbody className="divide-y divide-rule">
               {visibleSkills.map((skill) => {
                 const installedCount = ALL_AGENTS.filter((a) => skill.installs[scope][a].installed).length;
                 return (
-                  <tr key={skill.id} className="transition-colors hover:bg-surface-raised/70">
-                    <td className="px-4 py-3">
+                  <tr
+                    key={skill.id}
+                    className={`transition-colors hover:bg-paper-2/75 ${
+                      skill.syncStatus === "diverged" ? "bg-warn-soft/35" : ""
+                    }`}
+                  >
+                    <td className="py-3 pr-4">
                       <button
                         type="button"
                         onClick={() => onInspect(skill, "preview")}
-                        className="font-semibold text-ink transition-colors hover:text-accent-ink"
+                        className="font-[var(--font-display)] text-[15px] font-medium text-ink transition-colors hover:text-accent-deep"
                       >
                         {skill.name}
                       </button>
                       <p className="max-w-xs truncate text-xs text-muted">{skill.description}</p>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="whitespace-nowrap py-3 pr-4">
                       {skill.syncStatus === "diverged" ? (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-amber/40 bg-amber-soft px-2.5 py-0.5 text-xs font-semibold text-amber-ink">
-                          <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-warn-ink">
+                          <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
                           Diverged
                         </span>
                       ) : skill.syncStatus === "synced" ? (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-ok/30 bg-ok-soft px-2.5 py-0.5 text-xs font-semibold text-ok-ink">
-                          <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-ok-ink">
+                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                           Synced
                         </span>
                       ) : (
-                        <span className="inline-flex rounded-full border border-rule bg-surface-well px-2.5 py-0.5 text-xs font-medium text-ink-2">
-                          Single agent
-                        </span>
+                        <span className="text-xs text-muted">Single agent</span>
                       )}
                     </td>
 
@@ -206,7 +229,7 @@ export function SyncMatrix({ skills, onRefresh, onInspect, onNotify }: SyncMatri
                       const st = skill.installs[scope][agent];
                       const isBusy = busyKey === `${skill.name}:${agent}`;
                       return (
-                        <td key={agent} className="px-4 py-3 text-center">
+                        <td key={agent} className="px-3 py-3 text-center">
                           <button
                             type="button"
                             disabled={isBusy || st.readOnly}
@@ -218,12 +241,12 @@ export function SyncMatrix({ skills, onRefresh, onInspect, onNotify }: SyncMatri
                                   ? `Remove from ${AGENT_META[agent].label} (hash: ${st.contentHash})`
                                   : `Sync into ${AGENT_META[agent].label}`
                             }
-                            className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                            className={`inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[11px] font-medium transition-colors ${
                               st.installed
                                 ? st.readOnly
-                                  ? "border-rule bg-surface-well text-muted"
-                                  : `${AGENT_META[agent].badgeClass} hover:opacity-85`
-                                : "border-rule bg-surface-raised text-muted hover:border-accent hover:text-ink"
+                                  ? "border-rule bg-paper-2 text-muted"
+                                  : "border-accent/35 bg-accent-wash text-accent-deep hover:border-accent"
+                                : "border-rule bg-paper text-muted hover:border-rule-2 hover:text-ink"
                             }`}
                           >
                             {isBusy ? (
@@ -245,13 +268,13 @@ export function SyncMatrix({ skills, onRefresh, onInspect, onNotify }: SyncMatri
                       );
                     })}
 
-                    <td className="px-4 py-3 text-right">
+                    <td className="whitespace-nowrap py-3 pl-4 text-right">
                       <div className="inline-flex items-center gap-1.5">
                         {installedCount >= 2 && (
                           <button
                             type="button"
                             onClick={() => onInspect(skill, "diff")}
-                            className="inline-flex items-center gap-1 rounded-xl border border-rule bg-surface-raised px-2.5 py-1 text-xs font-medium whitespace-nowrap text-ink transition-colors hover:border-accent"
+                            className="btn-secondary inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-xs font-medium whitespace-nowrap"
                           >
                             <GitCompare className="h-3.5 w-3.5" aria-hidden="true" />
                             Diff
@@ -260,7 +283,7 @@ export function SyncMatrix({ skills, onRefresh, onInspect, onNotify }: SyncMatri
                         <button
                           type="button"
                           onClick={() => onInspect(skill, "edit")}
-                          className="inline-flex items-center gap-1 rounded-xl border border-rule bg-surface-raised px-2.5 py-1 text-xs font-medium whitespace-nowrap text-ink transition-colors hover:border-accent"
+                          className="btn-secondary inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-xs font-medium whitespace-nowrap"
                         >
                           <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
                           Edit
@@ -270,7 +293,7 @@ export function SyncMatrix({ skills, onRefresh, onInspect, onNotify }: SyncMatri
                             type="button"
                             disabled={busyKey === `sync:${skill.name}`}
                             onClick={() => syncRowToAll(skill)}
-                            className="rounded-xl bg-ink px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-on-accent transition-colors hover:bg-ink-2"
+                            className="inline-flex h-8 items-center rounded-md border border-graphite bg-graphite px-2.5 text-xs font-medium whitespace-nowrap text-graphite-ink transition-colors hover:bg-graphite-2"
                           >
                             Sync all
                           </button>

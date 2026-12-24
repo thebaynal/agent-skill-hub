@@ -10,7 +10,7 @@
 
 [What It Does](#what-does-it-do) · [Visual Tour](#visual-tour) · [How It Works](#how-it-works) · [Quickstart](#quickstart-under-60-seconds) · [Trust Audit](#pre-install-trust--security-audit) · [MCP Tools](#unified-local-mcp-tools-10-tools) · [CLI Reference](#cli-cheat-sheet)
 
-![Agent Skill Hub — General Overview Dashboard](./docs/screenshots/overview.png)
+![Agent Skill Hub — skill-search Workbench](./docs/screenshots/overview.png)
 
 ---
 
@@ -60,7 +60,7 @@ Every skill is automatically classified across **8 categories** (`Anti-AI Slop`,
 ![Categorized Skill Catalog — Anti-AI Slop Filter](./docs/screenshots/catalog.png)
 
 ### 2. Search All of GitHub Live Inside the Local UI
-Need a skill outside your local catalog? Click the **Globe icon** to live-search public GitHub skill repositories and `SKILL.md` bundles — **Inspect**, **Trust Audit**, and **Install directly**, or click **+ Track & Index** to add any repo permanently.
+Need a skill outside your local catalog? Open **GitHub Live** in the top navigation bar (or click **Search all of GitHub**) to live-search public GitHub skill repositories and `SKILL.md` bundles — **Inspect**, **Trust Audit**, and **Install directly**, or click **+ Track and index** to add any repo permanently.
 
 ![Live Search All of GitHub](./docs/screenshots/github-live.png)
 
