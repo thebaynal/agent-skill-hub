@@ -116,6 +116,12 @@ export async function auditSkill(skill: SkillRecord): Promise<AuditReport> {
   return auditSkillBundle(bundle);
 }
 
+/** Compares real paths, because a linked parent folder or different letter case can hide a match. */
+async function isSameFolder(existingDir: string, otherDir: string): Promise<boolean> {
+  const otherReal = await fs.realpath(otherDir).catch(() => undefined);
+  return (await fs.realpath(existingDir)) === otherReal;
+}
+
 export async function installSkill(
   ctx: RuntimeContext,
   skill: SkillRecord,
@@ -147,11 +153,18 @@ export async function installSkill(
   }
   const normalizedSkillMd = ensureValidFrontmatter(skillMdBuf.toString("utf-8"), skillName);
 
+  const sourceDir = resolveLocalSourceDir(skill);
   const installedTargets: Array<{ agent: AgentId; path: string }> = [];
 
   for (const agent of targets) {
     const rootDir = getTargetSkillsDir(agent, options.scope, ctx);
     const destDir = await assertRealSubpath(rootDir, skillName, { allowMissing: true });
+
+    // Replacing a skill with itself would delete every file the bundle leaves out
+    if (sourceDir && (await isSameFolder(sourceDir, destDir))) {
+      installedTargets.push({ agent, path: destDir });
+      continue;
+    }
 
     if (options.overwrite !== false) {
       await fs.rm(destDir, { recursive: true, force: true });
@@ -276,6 +289,10 @@ export async function syncSkillFromAgent(
   for (const destAgent of destinations) {
     const destRoot = getTargetSkillsDir(destAgent, scope, ctx);
     const destDir = await assertRealSubpath(destRoot, safeName, { allowMissing: true });
+    if (await isSameFolder(srcDir, destDir)) {
+      targets.push({ agent: destAgent, path: destDir });
+      continue;
+    }
     await fs.rm(destDir, { recursive: true, force: true });
     await fs.mkdir(destDir, { recursive: true });
 
