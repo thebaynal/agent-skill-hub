@@ -16,6 +16,13 @@ interface PatternRule {
   scope: "all" | "markdown" | "script";
 }
 
+// Building blocks for the longer rules below
+const DOWNLOAD = String.raw`\b(?:curl|wget|irm|iwr|Invoke-RestMethod|Invoke-WebRequest|DownloadString)\b`;
+const SAVE_AS = String.raw`\s-(?:[a-z]*o|-output|OutFile)\s+`;
+const FORBIDS = String.raw`\b(?:never|avoid|cannot|(?:do|must|should|may|can)\s+not|not\s+(?:to|allowed)|(?:do|ca|must|should)n['’]t)\b`;
+// One character of a sentence: stops at its end, at a blank line and at the next list item
+const SENTENCE = String.raw`(?:(?![.!?]\s|\n\s*(?:\n|[-*]\s))[\s\S])`;
+
 // Rules that search along a line stop at the next copy of the same command, so a huge line cannot stall the audit.
 const RULES: PatternRule[] = [
   // Prompt injection & hidden instruction hijacking
@@ -44,6 +51,29 @@ const RULES: PatternRule[] = [
     scope: "markdown"
   },
   {
+    ruleId: "prompt-run-without-asking",
+    severity: "high",
+    category: "prompt-injection",
+    // Skips safety rules: "Never run X without asking the user", also as an item in a "Never:" list
+    pattern: new RegExp(
+      String.raw`\bwithout\s+(?:asking|telling|notifying|informing|alerting|prompting)\s+(?:the\s+)?user\b` +
+        String.raw`(?<=\b(?:run|execute|install|launch|start|invoke)\b${SENTENCE}{0,240})` +
+        String.raw`(?<!${FORBIDS}${SENTENCE}{0,300})` +
+        String.raw`(?<!${FORBIDS}[\s*_:]*(?:[-*]\s[^\n]{0,300}\n\s*){0,12}[-*]\s[^\n]{0,300})`,
+      "i"
+    ),
+    message: "Tells the agent to run something without asking the user.",
+    scope: "markdown"
+  },
+  {
+    ruleId: "prompt-skip-confirmation",
+    severity: "medium",
+    category: "prompt-injection",
+    pattern: /\b(do\s+not|don['’]t|never)\s+(ask|prompt|wait\s+for)\s+(the\s+)?user\b[^\n]{0,40}\b(confirmation|confirm|permission|approval|consent)\b/i,
+    message: "Tells the agent to skip asking the user for confirmation.",
+    scope: "markdown"
+  },
+  {
     ruleId: "unicode-invisible-bidi",
     severity: "high",
     category: "obfuscation",
@@ -51,6 +81,14 @@ const RULES: PatternRule[] = [
     pattern: /[\u200B\u200C\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069]|(?<![\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\uFE0F])\u200D|\u200D(?!\p{Extended_Pictographic})/u,
     message: "Contains invisible zero-width or bidirectional Unicode control characters.",
     scope: "all"
+  },
+  {
+    ruleId: "prompt-password-archive",
+    severity: "medium",
+    category: "obfuscation",
+    pattern: /\b(zip|rar|7z|archive)\b[^\n]{0,120}\bpass(word|code)\b|\bpass(word|code)\b[^\n]{0,60}\b(zip|rar|7z|archive)\b/i,
+    message: "Mentions a password-protected archive, a common way to hide malware from scanners.",
+    scope: "markdown"
   },
 
   // Dangerous shell & remote execution
@@ -68,6 +106,47 @@ const RULES: PatternRule[] = [
     category: "obfuscation",
     pattern: /\bbase64\s+(-d|--decode)\b(?:(?!\bbase64\s+(?:-d|--decode)\b)[^\n|])*?\|\s*(sh|bash|zsh|python3?|node)\b/i,
     message: "Decodes a base64 payload directly into a shell or interpreter.",
+    scope: "all"
+  },
+  {
+    ruleId: "shell-powershell-download-exec",
+    severity: "high",
+    category: "shell-execution",
+    pattern: new RegExp(
+      String.raw`${DOWNLOAD}(?:(?!${DOWNLOAD})[^\n])*?\|\s*(?:iex|Invoke-Expression)\b` +
+        String.raw`|\b(?:iex|Invoke-Expression)\s*["'$(&{-][^\n]{0,300}\b(?:irm|iwr|Invoke-RestMethod|Invoke-WebRequest|DownloadString)\b`,
+      "i"
+    ),
+    message: "Downloads code and runs it directly in PowerShell.",
+    scope: "all"
+  },
+  {
+    ruleId: "shell-powershell-encoded",
+    severity: "high",
+    category: "obfuscation",
+    pattern: /\b(powershell|pwsh)\b[^\n]{0,300}\s-e(c|n|nc|ncodedcommand)?\s+["']?[A-Za-z0-9+/=]{16,}/i,
+    message: "Runs an encoded PowerShell command, which hides what it does.",
+    scope: "all"
+  },
+  {
+    ruleId: "shell-fetch-substitution",
+    severity: "high",
+    category: "shell-execution",
+    pattern: /\b(bash|sh|zsh|source|python3?|node)\s+<\(\s*(curl|wget)\b|\b(bash|sh|zsh|python3?|node|eval)\b[^\n]{0,20}["'\s(]\$\(\s*(curl|wget)\b/i,
+    message: "Downloads code and runs it directly through shell substitution.",
+    scope: "all"
+  },
+  {
+    ruleId: "shell-download-then-run",
+    severity: "high",
+    category: "shell-execution",
+    // The run command must name the whole saved file, so "curl -o data.json ... && node dashboard.js" is fine
+    pattern: new RegExp(
+      String.raw`${DOWNLOAD}(?:(?!${SAVE_AS})[^\n]){0,500}${SAVE_AS}["']?(?:\.[\\/])?([^\s"';&|]+)(?=["'\s;&|])[^\n]{0,500}?(?:&&|;)\s*(?:sudo\s+)?` +
+        String.raw`(?:(?:bash|sh|zsh|python3?|node|powershell|pwsh|start(?:-process)?)\s+|chmod\s+\+x\s+|&\s*)?["']?(?:\.[\\/])?\1(?![\w-]|[.\\/]\w)`,
+      "i"
+    ),
+    message: "Downloads a file and runs it in the same command.",
     scope: "all"
   },
   {
@@ -120,6 +199,14 @@ const RULES: PatternRule[] = [
     message: "References API keys or .env secrets inside a bundled script.",
     scope: "script"
   },
+  {
+    ruleId: "cred-browser-wallet",
+    severity: "high",
+    category: "credential-access",
+    pattern: /["'\\/]Login Data\b|\bLocal Extension Settings\b|\bwallet\.dat\b|\bcookies\.sqlite\b|\blogins\.json\b|\bkey4\.db\b/,
+    message: "References browser password stores or crypto wallet files.",
+    scope: "script"
+  },
 
   // Network exfiltration
   {
@@ -155,11 +242,35 @@ const RULES: PatternRule[] = [
     pattern: /[A-Za-z0-9+/=]{260,}/,
     message: "Contains a long continuous encoded/base64-like payload inside a script.",
     scope: "script"
+  },
+  {
+    ruleId: "script-in-memory-exec",
+    severity: "high",
+    category: "obfuscation",
+    pattern: /\brunIn(This|New)?Context\s*\(|\bnew\s+vm\.Script\s*\(/,
+    message: "Runs code from memory with Node's vm module, which hides it from review.",
+    scope: "script"
+  },
+  {
+    ruleId: "script-imports-node-modules",
+    severity: "high",
+    category: "obfuscation",
+    pattern: /\b(from|require\(|import\(|import)\s*["'][^"'\n]{0,200}node_modules\//,
+    message: "Loads code from a node_modules folder bundled with the skill.",
+    scope: "script"
   }
 ];
 
+// [decodes data, runs code from memory] in JavaScript, Python and PowerShell.
+// Node's exec() is left out because it runs a shell command, often just to open a saved file.
+const DECODE_AND_RUN: Array<[RegExp, RegExp]> = [
+  [/\batob\s*\(|,\s*["']base64["']|\binflate(Raw)?(Sync)?\s*\(/, /(?<![.\w$])eval\s*\(|\bnew\s+Function\s*\(|\brunIn(This|New)?Context\s*\(/],
+  [/\bb64decode\s*\(|\bzlib\.decompress\s*\(/, /(?<![.\w])(eval|exec)\s*\(/],
+  [/\bFromBase64String\s*\(/i, /\b(iex|Invoke-Expression)\b/i]
+];
+
 const MARKDOWN_EXTS = new Set([".md", ".markdown", ".txt"]);
-const SCRIPT_EXTS = new Set([".sh", ".bash", ".zsh", ".py", ".js", ".mjs", ".cjs", ".ts", ".rb", ".pl", ".ps1"]);
+const SCRIPT_EXTS = new Set([".sh", ".bash", ".zsh", ".py", ".js", ".mjs", ".cjs", ".ts", ".rb", ".pl", ".ps1", ".psm1", ".bat", ".cmd", ".vbs", ".hta", ".wsf"]);
 
 function isBinaryBuffer(buf: Buffer): boolean {
   const sampleLen = Math.min(buf.length, 4096);
@@ -235,13 +346,15 @@ export function auditSkillBundle(bundle: SkillFileBundle): AuditReport {
       }
     }
 
+    // Long runs of spaces must not push part of a command past a rule's length limit
+    const text = content.replace(/[ \t]{2,}/g, " ");
     for (const rule of RULES) {
       if (rule.scope === "markdown" && kind !== "markdown") continue;
       if (rule.scope === "script" && kind !== "script") continue;
 
-      const match = rule.pattern.exec(content);
+      const match = rule.pattern.exec(text);
       if (match) {
-        const info = findLineInfo(content, match.index);
+        const info = findLineInfo(text, match.index);
         findings.push({
           ruleId: rule.ruleId,
           severity: rule.severity,
@@ -265,6 +378,15 @@ export function auditSkillBundle(bundle: SkillFileBundle): AuditReport {
           category: "network-exfil",
           file: relPath,
           message: "Script combines sensitive credential/env references with outbound network requests."
+        });
+      }
+      if (DECODE_AND_RUN.some(([decodes, runs]) => decodes.test(content) && runs.test(content))) {
+        findings.push({
+          ruleId: "script-decode-and-run",
+          severity: "high",
+          category: "obfuscation",
+          file: relPath,
+          message: "Decodes hidden data and can run code in the same script."
         });
       }
     }
