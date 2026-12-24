@@ -18,10 +18,10 @@ interface SkillCardProps {
 }
 
 const SOURCE_BADGE: Record<SkillRecord["sourceType"], { label: string; icon: typeof HardDrive; cls: string }> = {
-  local: { label: "Local", icon: HardDrive, cls: "bg-black/[0.05] text-[#374151] border-black/10" },
-  git: { label: "Team Git", icon: FolderGit2, cls: "bg-[#6e7bf2]/15 text-[#4956d4] border-[#6e7bf2]/30" },
-  github: { label: "GitHub", icon: Globe, cls: "bg-[#f59e0b]/14 text-[#b45309] border-[#f59e0b]/30" },
-  registry: { label: "Registry", icon: Globe, cls: "bg-teal-500/15 text-teal-700 border-teal-500/30" }
+  local: { label: "Local", icon: HardDrive, cls: "bg-surface-well text-ink-2 border-rule" },
+  git: { label: "Team Git", icon: FolderGit2, cls: "bg-accent-soft text-accent-ink border-accent/30" },
+  github: { label: "GitHub", icon: Globe, cls: "bg-amber-soft text-amber-ink border-amber/30" },
+  registry: { label: "Registry", icon: Globe, cls: "bg-teal-soft text-teal-ink border-teal-ink/25" }
 };
 
 export function SkillCard({ skill, onInspect, onInstallClick }: SkillCardProps) {
@@ -29,64 +29,66 @@ export function SkillCard({ skill, onInspect, onInstallClick }: SkillCardProps) 
   const SrcIcon = src.icon;
 
   return (
-    <div className="ceramic-card group flex flex-col justify-between rounded-[20px] p-4 transition hover:-translate-y-0.5 hover:bg-white">
+    <div className="ceramic-card flex flex-col justify-between rounded-[20px] p-4">
       <div>
         <div className="mb-2 flex items-start justify-between gap-2">
           <button
+            type="button"
             onClick={() => onInspect(skill, "preview")}
-            className="text-left text-sm font-bold text-[#14161a] transition group-hover:text-[#4956d4]"
+            className="text-left text-sm font-bold text-ink transition-colors hover:text-accent-ink"
           >
             {skill.name}
           </button>
           <span
-            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${src.cls}`}
+            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${src.cls}`}
           >
-            <SrcIcon className="h-3 w-3" />
+            <SrcIcon className="h-3 w-3" aria-hidden="true" />
             {src.label}
           </span>
         </div>
 
-        <p className="mb-3 line-clamp-2 text-xs leading-relaxed text-[#5c6473]">{skill.description}</p>
+        <p className="mb-3 line-clamp-2 text-xs leading-relaxed text-ink-2">{skill.description}</p>
 
         <div className="mb-3 flex flex-wrap items-center gap-1.5 text-[11px]">
           {skill.category && CATEGORY_META[skill.category] && (
             <span
-              className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${CATEGORY_META[skill.category].pillClass}`}
+              className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${CATEGORY_META[skill.category].pillClass}`}
             >
               {CATEGORY_META[skill.category].shortLabel}
             </span>
           )}
           {skill.syncStatus === "diverged" && (
             <button
+              type="button"
               onClick={() => onInspect(skill, "diff")}
-              className="inline-flex items-center gap-1 rounded-full border border-[#f59e0b]/40 bg-[#f59e0b]/15 px-2 py-0.5 font-medium text-[#b45309] hover:bg-[#f59e0b]/25"
+              className="inline-flex items-center gap-1 rounded-full border border-amber/40 bg-amber-soft px-2 py-0.5 font-medium text-amber-ink transition-colors hover:bg-amber/20"
             >
-              <AlertTriangle className="h-3 w-3" />
-              Diverged — Diff
+              <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+              Diverged: diff
             </button>
           )}
           {skill.syncStatus === "synced" && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-600/25 bg-emerald-500/12 px-2 py-0.5 font-medium text-emerald-700">
-              <CheckCircle2 className="h-3 w-3" />
+            <span className="inline-flex items-center gap-1 rounded-full border border-ok/30 bg-ok-soft px-2 py-0.5 font-medium text-ok-ink">
+              <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
               Synced
             </span>
           )}
           {skill.hasScripts && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-black/8 bg-white px-2 py-0.5 text-[#374151]">
-              <FileCode2 className="h-3 w-3 text-[#d97706]" />
+            <span className="inline-flex items-center gap-1 rounded-full border border-rule bg-surface-raised px-2 py-0.5 text-ink-2">
+              <FileCode2 className="h-3 w-3 text-amber-ink" aria-hidden="true" />
               scripts
             </span>
           )}
           {skill.hasReferences && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-black/8 bg-white px-2 py-0.5 text-[#374151]">
-              <BookOpen className="h-3 w-3 text-[#6e7bf2]" />
+            <span className="inline-flex items-center gap-1 rounded-full border border-rule bg-surface-raised px-2 py-0.5 text-ink-2">
+              <BookOpen className="h-3 w-3 text-accent-ink" aria-hidden="true" />
               refs
             </span>
           )}
         </div>
       </div>
 
-      <div className="border-t border-black/[0.06] pt-3">
+      <div className="border-t border-rule/70 pt-3">
         <div className="mb-2.5 flex items-center justify-between gap-2">
           <div className="flex flex-wrap gap-1.5">
             {ALL_AGENTS.map((agent) => {
@@ -96,10 +98,8 @@ export function SkillCard({ skill, onInspect, onInstallClick }: SkillCardProps) 
               return (
                 <span
                   key={agent}
-                  className={`rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${
-                    active
-                      ? AGENT_META[agent].badgeClass
-                      : "border-black/[0.06] bg-black/[0.03] text-[#9ca3af]"
+                  className={`rounded-md border px-1.5 py-0.5 text-[11px] font-semibold ${
+                    active ? AGENT_META[agent].badgeClass : "border-rule/70 bg-surface-well text-muted"
                   }`}
                 >
                   {AGENT_META[agent].short}
@@ -107,30 +107,34 @@ export function SkillCard({ skill, onInspect, onInstallClick }: SkillCardProps) 
               );
             })}
           </div>
-          <span className="truncate font-mono text-[10px] text-[#7c828f]" title={skill.sourceRef}>
+          <span className="truncate font-mono text-[11px] text-muted" title={skill.sourceRef}>
             {skill.sourceType === "local" ? "local" : skill.sourceRef}
           </span>
         </div>
 
         <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={() => onInspect(skill, "preview")}
-            className="flex-1 rounded-xl border border-black/10 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#14161a] transition hover:bg-[#f4f5f8]"
+            className="flex-1 rounded-xl border border-rule bg-surface-raised px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap text-ink transition-colors hover:bg-surface-well"
           >
             Inspect
           </button>
           <button
+            type="button"
             onClick={() => onInspect(skill, "audit")}
-            className="rounded-xl border border-black/10 bg-white p-1.5 text-[#4b5563] transition hover:border-[#6e7bf2]/50 hover:text-[#4956d4]"
-            title="Run Trust & Security Audit"
+            className="rounded-xl border border-rule bg-surface-raised p-1.5 text-ink-2 transition-colors hover:border-accent hover:text-accent-ink"
+            title="Run trust and security audit"
+            aria-label={`Audit ${skill.name}`}
           >
-            <ShieldCheck className="h-4 w-4" />
+            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
           </button>
           <button
+            type="button"
             onClick={() => onInstallClick(skill)}
-            className="inline-flex items-center gap-1 rounded-xl bg-[#14161a] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#2a2f3a]"
+            className="inline-flex items-center gap-1 rounded-xl bg-ink px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-on-accent transition-colors hover:bg-ink-2"
           >
-            <Download className="h-3.5 w-3.5" />
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
             Install
           </button>
         </div>

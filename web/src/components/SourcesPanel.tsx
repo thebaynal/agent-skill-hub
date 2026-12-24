@@ -55,7 +55,7 @@ export function SourcesPanel({ onRefreshed, onNotify }: SourcesPanelProps) {
     setTrackingPack(repo);
     try {
       const res = await api.trackAndIndexGitHubRepo(repo);
-      onNotify(`Added & indexed "${repo}" (${res.summary.totalCount} total skills).`);
+      onNotify(`Added and indexed "${repo}" (${res.summary.totalCount} total skills).`);
       await loadAll();
       await onRefreshed();
     } catch (err) {
@@ -76,7 +76,6 @@ export function SourcesPanel({ onRefreshed, onNotify }: SourcesPanelProps) {
       const next = await api.addGithubRepo(githubInput.trim());
       setConfig(next);
       setGithubInput("");
-      onNotify(`Added GitHub repo "${githubInput.trim()}". Click Refresh to index its skills.`);
     } catch (err) {
       onNotify(err instanceof Error ? err.message : String(err), "error");
     }
@@ -95,7 +94,6 @@ export function SourcesPanel({ onRefreshed, onNotify }: SourcesPanelProps) {
       setGitUrl("");
       setGitName("");
       setGitBranch("");
-      onNotify("Added private/team Git repo. Click Refresh All Remote Sources to clone & index.");
     } catch (err) {
       onNotify(err instanceof Error ? err.message : String(err), "error");
     }
@@ -109,7 +107,6 @@ export function SourcesPanel({ onRefreshed, onNotify }: SourcesPanelProps) {
       setConfig(next);
       setRegUrl("");
       setRegName("");
-      onNotify("Added JSON registry source.");
     } catch (err) {
       onNotify(err instanceof Error ? err.message : String(err), "error");
     }
@@ -119,7 +116,6 @@ export function SourcesPanel({ onRefreshed, onNotify }: SourcesPanelProps) {
     try {
       const next = await api.removeSource(ref);
       setConfig(next);
-      onNotify(`Removed source "${ref}".`);
       await onRefreshed();
     } catch (err) {
       onNotify(err instanceof Error ? err.message : String(err), "error");
@@ -163,7 +159,7 @@ export function SourcesPanel({ onRefreshed, onNotify }: SourcesPanelProps) {
       });
       const first = res.actions[0];
       onNotify(
-        `Configured MCP for ${AGENT_META[agent].label} (${first.action} -> ${first.targetPath}${first.backupPath ? ", backup saved" : ""}).`
+        `Configured MCP for ${AGENT_META[agent].label} (${first.action} at ${first.targetPath}${first.backupPath ? ", backup saved" : ""}).`
       );
       await loadAll();
     } catch (err) {
@@ -179,21 +175,21 @@ export function SourcesPanel({ onRefreshed, onNotify }: SourcesPanelProps) {
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="flex items-center gap-2 text-base font-bold text-[#14161a]">
-              <Terminal className="h-4 w-4 text-[#6e7bf2]" />
-              Unified Local MCP Server Setup
+            <h2 className="flex items-center gap-2 text-base font-bold text-ink">
+              <Terminal className="h-4 w-4 text-accent" aria-hidden="true" />
+              Unified local MCP server setup
             </h2>
-            <p className="text-xs text-[#5c6473]">
+            <p className="text-xs text-ink-2">
               Connect Claude Code, OpenAI Codex, and Google Antigravity to one local stdio MCP server. Automatic{" "}
-              <code className="font-mono text-[#14161a]">.bak</code> backups are created before writing.
+              <code className="font-mono text-ink">.bak</code> backups are created before writing.
             </p>
           </div>
-          <label className="ceramic-pill flex cursor-pointer items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-medium text-[#14161a]">
+          <label className="ceramic-pill flex cursor-pointer items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-medium text-ink">
             <input
               type="checkbox"
               checked={antigravityPlugin}
               onChange={(e) => setAntigravityPlugin(e.target.checked)}
-              className="rounded border-black/20"
+              className="rounded border-field accent-accent"
             />
             Install Antigravity as native plugin (includes meta-skill)
           </label>
@@ -204,52 +200,59 @@ export function SourcesPanel({ onRefreshed, onNotify }: SourcesPanelProps) {
             <div key={info.agent} className="ceramic-card flex flex-col justify-between rounded-[20px] p-4">
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-2 font-bold text-[#14161a]">
+                  <span className="flex items-center gap-2 font-bold text-ink">
                     <AgentLogo agent={info.agent} className="h-5 w-5" />
                     {info.label}
                   </span>
                   {info.mcpConfigured ? (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-600/25 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-                      <CheckCircle2 className="h-3 w-3" />
+                    <span className="inline-flex items-center gap-1 rounded-full bg-ok-soft px-2.5 py-0.5 text-[11px] font-semibold text-ok-ink">
+                      <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                       Connected
                     </span>
                   ) : (
-                    <span className="rounded-full border border-black/10 bg-black/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-[#6b7280]">
-                      Not Configured
+                    <span className="rounded-full bg-surface-well px-2.5 py-0.5 text-[11px] font-medium text-muted">
+                      Not configured
                     </span>
                   )}
                 </div>
 
-                <div className="space-y-1 font-mono text-[11px] text-[#5c6473]">
+                <div className="space-y-1 text-[11px] text-ink-2">
                   <div>
-                    Skills: <span className="font-semibold text-[#14161a]">{info.installedGlobalCount}</span> global •{" "}
-                    <span className="font-semibold text-[#14161a]">{info.installedWorkspaceCount}</span> workspace
+                    Skills: <span className="font-semibold text-ink tabular-nums">{info.installedGlobalCount}</span>{" "}
+                    global,{" "}
+                    <span className="font-semibold text-ink tabular-nums">{info.installedWorkspaceCount}</span> workspace
                   </div>
-                  <div className="truncate" title={info.mcpConfigPath}>
+                  <div className="truncate font-mono text-muted" title={info.mcpConfigPath}>
                     Config: {info.mcpConfigPath}
                   </div>
                 </div>
 
-                <pre className="max-h-36 overflow-auto rounded-xl bg-[#171a22] p-3 font-mono text-[10px] leading-relaxed text-slate-200">
+                <pre className="max-h-36 overflow-auto rounded-xl bg-code-bg p-3 font-mono text-[11px] leading-relaxed text-code-ink">
                   {info.configSnippet}
                 </pre>
               </div>
 
               <div className="mt-3.5 flex items-center gap-2">
                 <button
+                  type="button"
                   onClick={() => void handleCopySnippet(info.agent, info.configSnippet)}
-                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-black/10 bg-white px-2.5 py-2 text-xs font-semibold text-[#14161a] hover:bg-[#f4f5f8]"
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-rule bg-surface-raised px-2.5 py-2 text-xs font-semibold whitespace-nowrap text-ink transition-colors hover:bg-surface-well"
                 >
-                  {copiedAgent === info.agent ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-                  {copiedAgent === info.agent ? "Copied" : "Copy Snippet"}
+                  {copiedAgent === info.agent ? (
+                    <Check className="h-3.5 w-3.5 text-ok-ink" aria-hidden="true" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  {copiedAgent === info.agent ? "Copied" : "Copy snippet"}
                 </button>
                 <button
+                  type="button"
                   disabled={applyingAgent === info.agent}
                   onClick={() => void handleApplyMcp(info.agent)}
-                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#14161a] px-2.5 py-2 text-xs font-semibold text-white hover:bg-[#2a2f3a] disabled:opacity-50"
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-ink px-2.5 py-2 text-xs font-semibold whitespace-nowrap text-on-accent transition-colors hover:bg-ink-2"
                 >
-                  <Wrench className="h-3.5 w-3.5" />
-                  {applyingAgent === info.agent ? "Applying..." : "Apply Setup"}
+                  <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+                  {applyingAgent === info.agent ? "Applying…" : "Apply setup"}
                 </button>
               </div>
             </div>
@@ -261,162 +264,179 @@ export function SourcesPanel({ onRefreshed, onNotify }: SourcesPanelProps) {
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-bold text-[#14161a]">Remote & Team Skill Sources</h2>
-            <p className="text-xs text-[#5c6473]">
-              Private Git repos sync using your system <code className="font-mono text-[#14161a]">git</code> SSH/HTTPS credentials.
+            <h2 className="text-base font-bold text-ink">Remote and team skill sources</h2>
+            <p className="text-xs text-ink-2">
+              Private Git repos sync using your system <code className="font-mono text-ink">git</code> SSH or HTTPS
+              credentials.
             </p>
           </div>
           <button
+            type="button"
             disabled={refreshing}
             onClick={() => void handleRefreshRemote()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#6e7bf2] px-4 py-2 text-xs font-semibold text-white hover:bg-[#5865e8] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-xs font-semibold whitespace-nowrap text-on-accent transition-colors hover:bg-accent-strong"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
-            {refreshing ? "Syncing Remote Catalogs..." : "Refresh All Remote Sources"}
+            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
+            {refreshing ? "Syncing remote catalogs…" : "Refresh all remote sources"}
           </button>
         </div>
 
         <div className="grid gap-4 lg:grid-cols-3">
           {/* Private/Team Git */}
           <div className="ceramic-card rounded-[20px] p-4">
-            <h3 className="mb-3 flex items-center gap-1.5 text-sm font-bold text-[#14161a]">
-              <FolderGit2 className="h-4 w-4 text-[#6e7bf2]" />
-              Private / Team Git Repos
+            <h3 className="mb-3 flex items-center gap-1.5 text-sm font-bold text-ink">
+              <FolderGit2 className="h-4 w-4 text-accent" aria-hidden="true" />
+              Private and team Git repos
             </h3>
             <form onSubmit={handleAddGit} className="mb-3 space-y-2">
               <input
+                aria-label="Git repository URL"
                 value={gitUrl}
                 onChange={(e) => setGitUrl(e.target.value)}
                 placeholder="git@github.com:org/team-skills.git"
-                className="w-full rounded-xl border border-black/10 bg-white px-3 py-2 text-xs text-[#14161a] placeholder:text-[#9ca3af] focus:border-[#6e7bf2] focus:outline-none"
+                className="w-full rounded-xl border border-field bg-surface-raised px-3 py-2 text-xs text-ink placeholder:text-muted"
               />
               <div className="flex gap-2">
                 <input
+                  aria-label="Git repo label"
                   value={gitName}
                   onChange={(e) => setGitName(e.target.value)}
                   placeholder="Label (optional)"
-                  className="flex-1 rounded-xl border border-black/10 bg-white px-3 py-1.5 text-xs text-[#14161a] placeholder:text-[#9ca3af]"
+                  className="flex-1 rounded-xl border border-field bg-surface-raised px-3 py-1.5 text-xs text-ink placeholder:text-muted"
                 />
                 <input
+                  aria-label="Git branch"
                   value={gitBranch}
                   onChange={(e) => setGitBranch(e.target.value)}
                   placeholder="Branch"
-                  className="w-24 rounded-xl border border-black/10 bg-white px-2.5 py-1.5 text-xs text-[#14161a] placeholder:text-[#9ca3af]"
+                  className="w-24 rounded-xl border border-field bg-surface-raised px-2.5 py-1.5 text-xs text-ink placeholder:text-muted"
                 />
               </div>
               <button
                 type="submit"
-                className="inline-flex w-full items-center justify-center gap-1 rounded-xl bg-[#6e7bf2]/15 py-2 text-xs font-semibold text-[#4956d4] hover:bg-[#6e7bf2]/25"
+                className="inline-flex w-full items-center justify-center gap-1 rounded-xl bg-accent-soft py-2 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent/20"
               >
-                <Plus className="h-3.5 w-3.5" />
-                Add Git Repo
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                Add Git repo
               </button>
             </form>
-            <div className="space-y-1.5">
+            <ul className="divide-y divide-rule/70">
               {(config?.gitRepos ?? []).map((repo) => (
-                <div
-                  key={repo.url}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-black/[0.06] bg-white px-3 py-2 text-xs"
-                >
+                <li key={repo.url} className="flex items-center justify-between gap-2 py-2 text-xs">
                   <div className="min-w-0">
-                    <div className="font-semibold text-[#14161a]">{repo.name}</div>
-                    <div className="truncate font-mono text-[10px] text-[#6b7280]">{repo.url}</div>
+                    <div className="font-semibold text-ink">{repo.name}</div>
+                    <div className="truncate font-mono text-[11px] text-muted">{repo.url}</div>
                   </div>
-                  <button onClick={() => void handleRemove(repo.url)} className="p-1 text-[#9ca3af] hover:text-rose-600" title="Remove">
-                    <Trash2 className="h-3.5 w-3.5" />
+                  <button
+                    type="button"
+                    onClick={() => void handleRemove(repo.url)}
+                    className="rounded-lg p-1 text-muted transition-colors hover:text-danger-ink"
+                    title="Remove"
+                    aria-label={`Remove ${repo.name}`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
-                </div>
+                </li>
               ))}
-              {config && config.gitRepos.length === 0 && (
-                <p className="text-xs text-[#7c828f]">No private/team Git repositories added yet.</p>
-              )}
-            </div>
+            </ul>
+            {config && config.gitRepos.length === 0 && (
+              <p className="text-xs text-muted">No private or team Git repositories added yet.</p>
+            )}
           </div>
 
           {/* Public GitHub */}
           <div className="ceramic-card rounded-[20px] p-4">
-            <h3 className="mb-3 flex items-center gap-1.5 text-sm font-bold text-[#14161a]">
-              <Globe className="h-4 w-4 text-[#f59e0b]" />
-              Public GitHub Repos
+            <h3 className="mb-3 flex items-center gap-1.5 text-sm font-bold text-ink">
+              <Globe className="h-4 w-4 text-amber-ink" aria-hidden="true" />
+              Public GitHub repos
             </h3>
             <form onSubmit={handleAddGithub} className="mb-3 flex gap-2">
               <input
+                aria-label="GitHub repository owner/repo"
                 value={githubInput}
                 onChange={(e) => setGithubInput(e.target.value)}
                 placeholder="owner/repo"
-                className="flex-1 rounded-xl border border-black/10 bg-white px-3 py-2 text-xs text-[#14161a] placeholder:text-[#9ca3af] focus:border-[#6e7bf2] focus:outline-none"
+                className="flex-1 rounded-xl border border-field bg-surface-raised px-3 py-2 text-xs text-ink placeholder:text-muted"
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1 rounded-xl bg-[#f59e0b]/18 px-3 py-2 text-xs font-semibold text-[#b45309] hover:bg-[#f59e0b]/28"
+                className="inline-flex items-center gap-1 rounded-xl bg-amber-soft px-3 py-2 text-xs font-semibold whitespace-nowrap text-amber-ink transition-colors hover:bg-amber/25"
               >
-                <Plus className="h-3.5 w-3.5" />
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 Add
               </button>
             </form>
-            <div className="space-y-1.5">
+            <ul className="divide-y divide-rule/70">
               {(config?.githubRepos ?? []).map((repo) => (
-                <div
-                  key={repo}
-                  className="flex items-center justify-between rounded-xl border border-black/[0.06] bg-white px-3 py-2 font-mono text-xs text-[#14161a]"
-                >
-                  <span>{repo}</span>
-                  <button onClick={() => void handleRemove(repo)} className="p-1 text-[#9ca3af] hover:text-rose-600" title="Remove">
-                    <Trash2 className="h-3.5 w-3.5" />
+                <li key={repo} className="flex items-center justify-between py-2 font-mono text-xs text-ink">
+                  <span className="truncate">{repo}</span>
+                  <button
+                    type="button"
+                    onClick={() => void handleRemove(repo)}
+                    className="rounded-lg p-1 text-muted transition-colors hover:text-danger-ink"
+                    title="Remove"
+                    aria-label={`Remove ${repo}`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
 
           {/* JSON Registries */}
           <div className="ceramic-card rounded-[20px] p-4">
-            <h3 className="mb-3 flex items-center gap-1.5 text-sm font-bold text-[#14161a]">
-              <Globe className="h-4 w-4 text-teal-600" />
-              JSON Registries
+            <h3 className="mb-3 flex items-center gap-1.5 text-sm font-bold text-ink">
+              <Globe className="h-4 w-4 text-teal-ink" aria-hidden="true" />
+              JSON registries
             </h3>
             <form onSubmit={handleAddRegistry} className="mb-3 space-y-2">
               <input
+                aria-label="Registry JSON URL"
                 value={regUrl}
                 onChange={(e) => setRegUrl(e.target.value)}
                 placeholder="https://example.com/skills-registry.json"
-                className="w-full rounded-xl border border-black/10 bg-white px-3 py-2 text-xs text-[#14161a] placeholder:text-[#9ca3af]"
+                className="w-full rounded-xl border border-field bg-surface-raised px-3 py-2 text-xs text-ink placeholder:text-muted"
               />
               <div className="flex gap-2">
                 <input
+                  aria-label="Registry display name"
                   value={regName}
                   onChange={(e) => setRegName(e.target.value)}
                   placeholder="Registry name (optional)"
-                  className="flex-1 rounded-xl border border-black/10 bg-white px-3 py-1.5 text-xs text-[#14161a] placeholder:text-[#9ca3af]"
+                  className="flex-1 rounded-xl border border-field bg-surface-raised px-3 py-1.5 text-xs text-ink placeholder:text-muted"
                 />
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1 rounded-xl bg-teal-500/15 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-500/25"
+                  className="inline-flex items-center gap-1 rounded-xl bg-teal-soft px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-teal-ink transition-colors hover:bg-teal-ink/15"
                 >
-                  <Plus className="h-3.5 w-3.5" />
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   Add
                 </button>
               </div>
             </form>
-            <div className="space-y-1.5">
+            <ul className="divide-y divide-rule/70">
               {(config?.registries ?? []).map((reg) => (
-                <div
-                  key={reg.url}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-black/[0.06] bg-white px-3 py-2 text-xs"
-                >
+                <li key={reg.url} className="flex items-center justify-between gap-2 py-2 text-xs">
                   <div className="min-w-0">
-                    <div className="font-semibold text-[#14161a]">{reg.name}</div>
-                    <div className="truncate font-mono text-[10px] text-[#6b7280]">{reg.url}</div>
+                    <div className="font-semibold text-ink">{reg.name}</div>
+                    <div className="truncate font-mono text-[11px] text-muted">{reg.url}</div>
                   </div>
-                  <button onClick={() => void handleRemove(reg.url)} className="p-1 text-[#9ca3af] hover:text-rose-600" title="Remove">
-                    <Trash2 className="h-3.5 w-3.5" />
+                  <button
+                    type="button"
+                    onClick={() => void handleRemove(reg.url)}
+                    className="rounded-lg p-1 text-muted transition-colors hover:text-danger-ink"
+                    title="Remove"
+                    aria-label={`Remove ${reg.name}`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
-                </div>
+                </li>
               ))}
-              {config && config.registries.length === 0 && (
-                <p className="text-xs text-[#7c828f]">No custom JSON registries configured.</p>
-              )}
-            </div>
+            </ul>
+            {config && config.registries.length === 0 && (
+              <p className="text-xs text-muted">No custom JSON registries configured.</p>
+            )}
           </div>
         </div>
       </section>
@@ -425,9 +445,9 @@ export function SourcesPanel({ onRefreshed, onNotify }: SourcesPanelProps) {
       {recommendedPacks.length > 0 && (
         <section className="space-y-3">
           <div>
-            <h2 className="text-base font-bold text-[#14161a]">Recommended Developer & Anti-AI Slop Packs</h2>
-            <p className="text-xs text-[#5c6473]">
-              One-click add & index curated public skill repositories (including 300+ skill mega-packs).
+            <h2 className="text-base font-bold text-ink">Recommended developer and anti-AI-slop packs</h2>
+            <p className="text-xs text-ink-2">
+              Add and index curated public skill repositories, including 300+ skill collections.
             </p>
           </div>
           <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
@@ -435,36 +455,37 @@ export function SourcesPanel({ onRefreshed, onNotify }: SourcesPanelProps) {
               <div key={pack.repo} className="ceramic-card flex flex-col justify-between rounded-2xl p-4">
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <div className="text-xs font-bold text-[#14161a]">{pack.label}</div>
-                    <span className="shrink-0 rounded-full border border-black/8 bg-white px-2 py-0.5 text-[10px] font-semibold text-[#5c6473]">
+                    <div className="text-xs font-bold text-ink">{pack.label}</div>
+                    <span className="shrink-0 rounded-full bg-surface-well px-2 py-0.5 text-[11px] font-semibold text-ink-2">
                       {pack.category}
                     </span>
                   </div>
-                  <div className="mt-0.5 font-mono text-[11px] text-[#4956d4]">{pack.repo}</div>
-                  <p className="mt-1.5 text-xs text-[#5c6473]">{pack.description}</p>
+                  <div className="mt-0.5 font-mono text-[11px] text-accent-ink">{pack.repo}</div>
+                  <p className="mt-1.5 text-xs text-ink-2">{pack.description}</p>
                 </div>
 
                 <div className="mt-3">
                   <button
+                    type="button"
                     disabled={pack.tracked || trackingPack === pack.repo}
                     onClick={() => void handleTrackPack(pack.repo)}
-                    className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                    className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
                       pack.tracked
-                        ? "border border-emerald-600/25 bg-emerald-500/12 text-emerald-700"
-                        : "bg-[#14161a] text-white hover:bg-[#2a2f3a] disabled:opacity-50"
+                        ? "border border-ok/30 bg-ok-soft text-ok-ink"
+                        : "bg-ink text-on-accent hover:bg-ink-2"
                     }`}
                   >
                     {pack.tracked ? (
                       <>
-                        <Check className="h-3.5 w-3.5" />
+                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
                         Tracked
                       </>
                     ) : trackingPack === pack.repo ? (
-                      "Adding & Indexing..."
+                      "Adding and indexing…"
                     ) : (
                       <>
-                        <Plus className="h-3.5 w-3.5" />
-                        Add & Index Pack
+                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                        Add and index pack
                       </>
                     )}
                   </button>

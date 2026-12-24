@@ -54,7 +54,7 @@ const safeMarked = new Marked({
     link({ href, title, text }) {
       const safeHref = href && /^https?:\/\//i.test(href) ? escapeHtml(href) : "#";
       const titleAttr = title ? ` title="${escapeHtml(title)}"` : "";
-      return `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="text-[#4956d4] underline hover:text-[#14161a]"${titleAttr}>${text}</a>`;
+      return `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="text-accent-ink underline hover:text-ink"${titleAttr}>${text}</a>`;
     }
   }
 });
@@ -177,62 +177,71 @@ export function SkillDetailDrawer({
     { id: "edit", label: "Edit SKILL.md", icon: Edit3 },
     { id: "files", label: `Files (${skill.files.length})`, icon: FileCode2 },
     { id: "diff", label: "Diff", icon: GitCompare },
-    { id: "audit", label: "Trust Audit", icon: ShieldCheck }
+    { id: "audit", label: "Trust audit", icon: ShieldCheck }
   ];
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-[#14161a]/35 backdrop-blur-xs">
-      <div className="flex h-full w-full max-w-4xl flex-col border-l border-white/80 bg-[#eceef2] shadow-2xl">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Inspect ${skill.name}`}
+      className="fixed inset-0 z-40 flex justify-end bg-scrim backdrop-blur-xs"
+    >
+      <div className="flex h-full w-full max-w-4xl flex-col border-l border-rule bg-shell shadow-2xl">
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-black/[0.07] bg-white/85 px-6 py-4">
+        <div className="flex items-start justify-between gap-3 border-b border-rule bg-surface-raised px-6 py-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="truncate text-lg font-bold text-[#14161a]">{skill.name}</h2>
-              <span className="rounded-full border border-black/10 bg-[#f4f5f8] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#4b5563]">
+              <h2 className="truncate text-lg font-bold text-ink">{skill.name}</h2>
+              <span className="rounded-full bg-surface-well px-2.5 py-0.5 text-[11px] font-medium capitalize text-ink-2">
                 {skill.sourceType}
               </span>
               {skill.syncStatus === "diverged" && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-[#f59e0b]/40 bg-[#f59e0b]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#b45309]">
-                  <AlertTriangle className="h-3 w-3" />
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-soft px-2.5 py-0.5 text-[11px] font-semibold text-amber-ink">
+                  <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                   Diverged
                 </span>
               )}
             </div>
-            <p className="mt-1 text-xs text-[#5c6473]">{skill.description}</p>
+            <p className="mt-1 text-xs text-ink-2">{skill.description}</p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <button
+              type="button"
               onClick={() => onInstallClick(skill)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#14161a] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#2a2f3a]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-3.5 py-2 text-xs font-semibold whitespace-nowrap text-on-accent transition-colors hover:bg-ink-2"
             >
-              <Download className="h-3.5 w-3.5" />
-              Install / Targets
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              Install targets
             </button>
             <button
+              type="button"
               onClick={onClose}
-              className="rounded-xl border border-black/10 bg-white p-1.5 text-[#5c6473] hover:text-[#14161a]"
+              aria-label="Close drawer"
+              className="rounded-xl border border-rule bg-surface p-1.5 text-ink-2 transition-colors hover:text-ink"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </div>
 
         {/* Tabs */}
-        <div className="flex items-center gap-1 overflow-x-auto border-b border-black/[0.07] bg-white/60 px-6 pt-2">
+        <div role="tablist" className="flex items-center gap-1 overflow-x-auto border-b border-rule bg-surface px-6 pt-2">
           {tabs.map((t) => {
             const Icon = t.icon;
             const active = tab === t.id;
             return (
               <button
                 key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
                 onClick={() => setTab(t.id)}
-                className={`inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-semibold transition ${
-                  active
-                    ? "border-[#6e7bf2] text-[#14161a]"
-                    : "border-transparent text-[#6b7280] hover:text-[#14161a]"
+                className={`inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-semibold whitespace-nowrap transition-colors ${
+                  active ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink"
                 }`}
               >
-                <Icon className="h-3.5 w-3.5" />
+                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                 {t.label}
               </button>
             );
@@ -242,24 +251,24 @@ export function SkillDetailDrawer({
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-6">
           {loading ? (
-            <div className="text-sm text-[#5c6473]">Loading SKILL.md...</div>
+            <div className="text-sm text-ink-2">Loading SKILL.md…</div>
           ) : tab === "preview" ? (
             <div className="space-y-4">
-              <div className="grid gap-3 rounded-2xl border border-white bg-white/90 p-4 text-xs shadow-xs sm:grid-cols-3">
+              <div className="grid gap-3 rounded-2xl bg-surface-raised p-4 text-xs sm:grid-cols-3">
                 {ALL_AGENTS.map((agent) => {
                   const g = skill.installs.global[agent];
                   const w = skill.installs.workspace[agent];
                   return (
                     <div key={agent} className="space-y-1">
-                      <div className="flex items-center gap-1.5 font-semibold text-[#14161a]">
+                      <div className="flex items-center gap-1.5 font-semibold text-ink">
                         <AgentLogo agent={agent} className="h-4 w-4" />
                         {AGENT_META[agent].label}
                       </div>
-                      <div className="font-mono text-[11px] text-[#5c6473]">
-                        Global: {g.installed ? `Installed (${g.contentHash?.slice(0, 6)})` : "—"}
+                      <div className="font-mono text-[11px] text-muted">
+                        Global: {g.installed ? `Installed (${g.contentHash?.slice(0, 6)})` : "None"}
                       </div>
-                      <div className="font-mono text-[11px] text-[#5c6473]">
-                        Workspace: {w.installed ? `Installed (${w.contentHash?.slice(0, 6)})` : "—"}
+                      <div className="font-mono text-[11px] text-muted">
+                        Workspace: {w.installed ? `Installed (${w.contentHash?.slice(0, 6)})` : "None"}
                       </div>
                     </div>
                   );
@@ -269,17 +278,17 @@ export function SkillDetailDrawer({
               {(skill.frontmatter.license || skill.frontmatter.compatibility || skill.frontmatter.allowedTools) && (
                 <div className="flex flex-wrap gap-2 text-xs">
                   {skill.frontmatter.license && (
-                    <span className="rounded-full border border-black/10 bg-white px-2.5 py-1 text-[#374151]">
+                    <span className="rounded-full bg-surface-raised px-2.5 py-1 text-ink-2">
                       License: {skill.frontmatter.license}
                     </span>
                   )}
                   {skill.frontmatter.compatibility && (
-                    <span className="rounded-full border border-black/10 bg-white px-2.5 py-1 text-[#374151]">
+                    <span className="rounded-full bg-surface-raised px-2.5 py-1 text-ink-2">
                       Compat: {skill.frontmatter.compatibility}
                     </span>
                   )}
                   {skill.frontmatter.allowedTools && (
-                    <span className="rounded-full border border-[#f59e0b]/40 bg-[#f59e0b]/15 px-2.5 py-1 font-mono text-[#92400e]">
+                    <span className="rounded-full bg-amber-soft px-2.5 py-1 font-mono text-amber-ink">
                       allowed-tools: {skill.frontmatter.allowedTools}
                     </span>
                   )}
@@ -287,17 +296,17 @@ export function SkillDetailDrawer({
               )}
 
               <article
-                className="markdown-preview rounded-2xl border border-white bg-white/95 p-6 text-sm shadow-xs"
+                className="markdown-preview rounded-2xl bg-surface-raised p-6 text-sm"
                 dangerouslySetInnerHTML={{ __html: renderedHtml }}
               />
             </div>
           ) : tab === "edit" ? (
             <div className="flex h-full flex-col gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white bg-white/90 p-3.5 text-xs shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-raised p-3.5 text-xs">
                 <div className="flex flex-wrap items-center gap-3">
-                  <span className="font-semibold text-[#5c6473]">Save to:</span>
+                  <span className="font-semibold text-ink-2">Save to:</span>
                   {ALL_AGENTS.map((agent) => (
-                    <label key={agent} className="flex cursor-pointer items-center gap-1.5 font-medium text-[#14161a]">
+                    <label key={agent} className="flex cursor-pointer items-center gap-1.5 font-medium text-ink">
                       <input
                         type="checkbox"
                         checked={editTargets.includes(agent)}
@@ -306,15 +315,16 @@ export function SkillDetailDrawer({
                             prev.includes(agent) ? prev.filter((a) => a !== agent) : [...prev, agent]
                           )
                         }
-                        className="rounded border-black/20"
+                        className="rounded border-field accent-accent"
                       />
                       <span>{AGENT_META[agent].short}</span>
                     </label>
                   ))}
                   <select
+                    aria-label="Edit scope"
                     value={editScope}
                     onChange={(e) => setEditScope(e.target.value as SkillScope)}
-                    className="rounded-xl border border-black/10 bg-[#f4f5f8] px-2.5 py-1 text-xs font-medium text-[#14161a]"
+                    className="rounded-xl border border-field bg-surface px-2.5 py-1 text-xs font-medium text-ink"
                   >
                     <option value="global">Global</option>
                     <option value="workspace">Workspace</option>
@@ -322,45 +332,48 @@ export function SkillDetailDrawer({
                 </div>
 
                 <button
+                  type="button"
                   disabled={saving}
                   onClick={handleSave}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#6e7bf2] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#5865e8] disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-on-accent transition-colors hover:bg-accent-strong"
                 >
-                  <Save className="h-3.5 w-3.5" />
-                  {saving ? "Saving..." : "Save SKILL.md"}
+                  <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                  {saving ? "Saving…" : "Save SKILL.md"}
                 </button>
               </div>
 
               <textarea
+                aria-label="SKILL.md content"
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 spellCheck={false}
-                className="code-editor min-h-[460px] flex-1 resize-none rounded-2xl border border-black/10 bg-[#171a22] p-4 text-xs leading-relaxed text-slate-100 focus:border-[#6e7bf2] focus:outline-none"
+                className="code-editor min-h-[460px] flex-1 resize-y rounded-2xl border border-code-header bg-code-bg p-4 text-xs leading-relaxed text-code-ink"
               />
             </div>
           ) : tab === "files" ? (
-            <div className="grid gap-4 md:grid-cols-[220px_1fr]">
-              <div className="space-y-1 rounded-2xl border border-white bg-white/90 p-2 shadow-xs">
+            <div className="grid gap-4 md:grid-cols-[220px_minmax(0,1fr)]">
+              <div className="space-y-1 rounded-2xl bg-surface-raised p-2">
                 {skill.files.map((file) => (
                   <button
                     key={file}
+                    type="button"
                     onClick={() => void selectFile(file)}
-                    className={`w-full truncate rounded-xl px-2.5 py-1.5 text-left font-mono text-xs transition ${
+                    className={`w-full truncate rounded-xl px-2.5 py-1.5 text-left font-mono text-xs transition-colors ${
                       selectedFile === file
-                        ? "bg-[#6e7bf2]/15 font-semibold text-[#4956d4]"
-                        : "text-[#5c6473] hover:bg-black/[0.04] hover:text-[#14161a]"
+                        ? "bg-accent-soft font-semibold text-accent-ink"
+                        : "text-ink-2 hover:bg-surface-well hover:text-ink"
                     }`}
                   >
                     {file}
                   </button>
                 ))}
               </div>
-              <div className="overflow-hidden rounded-2xl border border-black/10 bg-[#171a22]">
-                <div className="border-b border-white/10 bg-[#1f2430] px-3.5 py-2 font-mono text-xs text-slate-200">
+              <div className="overflow-hidden rounded-2xl bg-code-bg">
+                <div className="border-b border-code-header bg-code-header px-3.5 py-2 font-mono text-xs text-code-ink">
                   {selectedFile}
                 </div>
-                <pre className="max-h-[520px] overflow-auto p-4 text-xs leading-relaxed text-slate-100">
-                  {loadingFile ? "Loading file..." : fileContent}
+                <pre className="max-h-[520px] overflow-auto p-4 text-xs leading-relaxed text-code-ink">
+                  {loadingFile ? "Loading file…" : fileContent}
                 </pre>
               </div>
             </div>
@@ -375,66 +388,64 @@ export function SkillDetailDrawer({
           ) : (
             <div className="space-y-4">
               {loadingAudit ? (
-                <div className="text-sm text-[#5c6473]">Running static security & trust audit...</div>
+                <div className="text-sm text-ink-2">Running static security and trust audit…</div>
               ) : audit ? (
                 <>
                   <div
-                    className={`flex items-start gap-3 rounded-2xl border p-4 ${
+                    className={`flex items-start gap-3 rounded-2xl p-4 ${
                       audit.riskLevel === "high"
-                        ? "border-rose-500/35 bg-rose-50 text-rose-900"
+                        ? "bg-danger-soft text-danger-ink"
                         : audit.riskLevel === "medium"
-                          ? "border-[#f59e0b]/40 bg-amber-50 text-amber-900"
-                          : "border-emerald-600/30 bg-emerald-50 text-emerald-900"
+                          ? "bg-amber-soft text-amber-ink"
+                          : "bg-ok-soft text-ok-ink"
                     }`}
                   >
                     {audit.riskLevel === "high" ? (
-                      <AlertOctagon className="h-5 w-5 shrink-0 text-rose-600" />
+                      <AlertOctagon className="h-5 w-5 shrink-0" aria-hidden="true" />
                     ) : audit.riskLevel === "medium" ? (
-                      <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" />
+                      <AlertTriangle className="h-5 w-5 shrink-0" aria-hidden="true" />
                     ) : (
-                      <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+                      <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
                     )}
                     <div className="space-y-1">
-                      <div className="text-sm font-bold">
-                        Trust Verdict: {audit.riskLevel.toUpperCase()} RISK ({audit.score}/100)
+                      <div className="text-sm font-bold capitalize">
+                        Trust verdict: {audit.riskLevel} risk ({audit.score}/100)
                       </div>
-                      <p className="text-xs opacity-90">{audit.summary}</p>
-                      <p className="font-mono text-[11px] opacity-75">
-                        Inspected files: {audit.inspectedFiles.join(", ")}
-                      </p>
+                      <p className="text-xs">{audit.summary}</p>
+                      <p className="font-mono text-[11px]">Inspected files: {audit.inspectedFiles.join(", ")}</p>
                     </div>
                   </div>
 
                   {audit.findings.length > 0 && (
-                    <div className="space-y-2.5">
+                    <ul className="divide-y divide-rule rounded-2xl bg-surface-raised px-4">
                       {audit.findings.map((f, i) => (
-                        <div key={i} className="rounded-2xl border border-white bg-white p-4 text-xs shadow-xs">
+                        <li key={i} className="py-3.5 text-xs">
                           <div className="mb-1 flex items-center justify-between gap-2">
-                            <span className="font-mono font-semibold text-[#14161a]">
+                            <span className="font-mono font-semibold text-ink">
                               {f.file}
                               {f.line ? `:${f.line}` : ""}
                             </span>
                             <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                              className={`rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ${
                                 f.severity === "high"
-                                  ? "bg-rose-100 text-rose-700"
+                                  ? "bg-danger-soft text-danger-ink"
                                   : f.severity === "medium"
-                                    ? "bg-amber-100 text-amber-800"
-                                    : "bg-slate-100 text-slate-600"
+                                    ? "bg-amber-soft text-amber-ink"
+                                    : "bg-surface-well text-ink-2"
                               }`}
                             >
-                              {f.severity} • {f.category}
+                              {f.severity}, {f.category}
                             </span>
                           </div>
-                          <p className="text-[#374151]">{f.message}</p>
+                          <p className="text-ink-2">{f.message}</p>
                           {f.snippet && (
-                            <pre className="mt-2 overflow-x-auto rounded-xl bg-[#171a22] p-2.5 font-mono text-[11px] text-rose-300">
+                            <pre className="mt-2 overflow-x-auto rounded-xl bg-code-bg p-2.5 font-mono text-[11px] text-code-del-ink">
                               {f.snippet}
                             </pre>
                           )}
-                        </div>
+                        </li>
                       ))}
-                    </div>
+                    </ul>
                   )}
                 </>
               ) : null}

@@ -38,6 +38,20 @@ AI coding assistants (**Claude Code**, **OpenAI Codex**, and **Google Antigravit
 
 ---
 
+## How It Compares to Existing Tools
+
+| Capability | **`skill-search` (This Repo)** | **`skills.sh` / `npx skills`** | **Awesome-Skills Git Lists** | **Native Agent Folders** |
+| :--- | :---: | :---: | :---: | :---: |
+| **100% Local-First (No Hosted Dependency)** | Yes | Partial (remote directory) | Manual clone | Yes |
+| **Unified Local + Private Team Git + Live GitHub Search** | Yes | Public registry CLI | Manual browsing | Local only |
+| **One Local MCP Server for Claude, Codex & Antigravity** | Yes (10 tools) | No | No | No |
+| **Cross-Agent Sync Matrix, SHA-256 Drift & Line Diffs** | Yes (UI + CLI + MCP) | Install only | No | No |
+| **Live `SKILL.md` Editor + Auto Frontmatter Normalization** | Yes | No | No | Manual |
+| **Pre-Install Static Security & Prompt-Injection Audit Gate** | Yes (blocks high-risk) | No | No | No |
+| **Auto-Categorization (including Anti-AI Slop)** | Yes (8 categories) | Tags only | Manual README sections | No |
+
+---
+
 ## Visual Tour
 
 ### 1. Categorized Skill Catalog (with Built-In Anti-AI Slop & Dev Packs)

@@ -43,7 +43,6 @@ export function SyncMatrix({ skills, onRefresh, onInspect, onNotify }: SyncMatri
     try {
       if (state.installed) {
         await api.uninstallSkill(skill.name, [targetAgent], scope);
-        onNotify(`Removed "${skill.name}" from ${AGENT_META[targetAgent].label} (${scope}).`);
       } else {
         const sourceAgent =
           ALL_AGENTS.find((a) => skill.installs[scope][a].installed && !skill.installs[scope][a].readOnly) ??
@@ -53,7 +52,6 @@ export function SyncMatrix({ skills, onRefresh, onInspect, onNotify }: SyncMatri
         } else {
           await api.installSkill({ id: skill.id, targets: [targetAgent], scope });
         }
-        onNotify(`Synced "${skill.name}" to ${AGENT_META[targetAgent].label} (${scope}).`);
       }
       await onRefresh();
     } catch (err) {
@@ -75,7 +73,6 @@ export function SyncMatrix({ skills, onRefresh, onInspect, onNotify }: SyncMatri
     setBusyKey(`sync:${skill.name}`);
     try {
       await api.syncSkill({ from: sourceAgent, to: others, skillName: skill.name, scope });
-      onNotify(`Synced "${skill.name}" from ${AGENT_META[sourceAgent].label} to all agents.`);
       await onRefresh();
     } catch (err) {
       onNotify(err instanceof Error ? err.message : String(err), "error");
@@ -90,7 +87,7 @@ export function SyncMatrix({ skills, onRefresh, onInspect, onNotify }: SyncMatri
     try {
       await api.syncSkill({ from: bulkFrom, to: others, scope });
       onNotify(
-        `Synced all ${scope} skills from ${AGENT_META[bulkFrom].label} to ${others.map((a) => AGENT_META[a].short).join(" & ")}.`
+        `Synced all ${scope} skills from ${AGENT_META[bulkFrom].label} to ${others.map((a) => AGENT_META[a].short).join(" and ")}.`
       );
       await onRefresh();
     } catch (err) {
@@ -104,15 +101,16 @@ export function SyncMatrix({ skills, onRefresh, onInspect, onNotify }: SyncMatri
     <div className="space-y-4">
       <div className="ceramic-card flex flex-wrap items-center justify-between gap-3 rounded-[20px] p-4">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-[#5c6473]">Scope:</span>
+          <span className="text-xs font-semibold text-ink-2">Scope:</span>
           {(["global", "workspace"] as SkillScope[]).map((sc) => (
             <button
               key={sc}
+              type="button"
               onClick={() => setScope(sc)}
-              className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold capitalize transition ${
+              className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold capitalize whitespace-nowrap transition-colors ${
                 scope === sc
-                  ? "bg-[#14161a] text-white shadow-xs"
-                  : "border border-black/10 bg-white text-[#4b5563] hover:text-[#14161a]"
+                  ? "bg-ink text-on-accent"
+                  : "border border-rule bg-surface-raised text-ink-2 hover:text-ink"
               }`}
             >
               {sc}
@@ -121,11 +119,14 @@ export function SyncMatrix({ skills, onRefresh, onInspect, onNotify }: SyncMatri
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-[#5c6473]">Sync all from:</span>
+          <label htmlFor="bulk-sync-source" className="text-xs text-ink-2">
+            Sync all from:
+          </label>
           <select
+            id="bulk-sync-source"
             value={bulkFrom}
             onChange={(e) => setBulkFrom(e.target.value as AgentId)}
-            className="rounded-xl border border-black/10 bg-white px-3 py-1.5 text-xs font-medium text-[#14161a]"
+            className="rounded-xl border border-field bg-surface-raised px-3 py-1.5 text-xs font-medium text-ink"
           >
             {ALL_AGENTS.map((a) => (
               <option key={a} value={a}>
@@ -134,31 +135,32 @@ export function SyncMatrix({ skills, onRefresh, onInspect, onNotify }: SyncMatri
             ))}
           </select>
           <button
+            type="button"
             disabled={busyKey === "bulk"}
             onClick={syncAllFromAgent}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#6e7bf2] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#5865e8] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap text-on-accent transition-colors hover:bg-accent-strong"
           >
-            <ArrowRightLeft className="h-3.5 w-3.5" />
-            {busyKey === "bulk" ? "Syncing..." : "Sync All to Other Agents"}
+            <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            {busyKey === "bulk" ? "Syncing…" : "Sync all to other agents"}
           </button>
         </div>
       </div>
 
       {visibleSkills.length === 0 ? (
-        <div className="ceramic-card rounded-[20px] p-10 text-center text-sm text-[#5c6473]">
-          No locally installed skills detected in <span className="font-mono font-semibold text-[#14161a]">{scope}</span>{" "}
+        <div className="ceramic-card rounded-[20px] p-10 text-center text-sm text-ink-2">
+          No locally installed skills detected in <span className="font-mono font-semibold text-ink">{scope}</span>{" "}
           scope yet.
         </div>
       ) : (
         <div className="ceramic-card overflow-x-auto rounded-[20px]">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
-              <tr className="border-b border-black/[0.06] bg-white/60 text-[11px] font-semibold uppercase tracking-wider text-[#6b7280]">
+              <tr className="border-b border-rule bg-surface-raised/80 text-xs font-semibold text-muted">
                 <th className="px-4 py-3.5">Skill</th>
                 <th className="px-4 py-3.5">Status</th>
                 {ALL_AGENTS.map((agent) => (
                   <th key={agent} className="px-4 py-3.5 text-center">
-                    <span className="inline-flex items-center gap-1.5 text-[#14161a]">
+                    <span className="inline-flex items-center gap-1.5 text-ink">
                       <AgentLogo agent={agent} className="h-4 w-4" />
                       {AGENT_META[agent].short}
                     </span>
@@ -167,34 +169,35 @@ export function SyncMatrix({ skills, onRefresh, onInspect, onNotify }: SyncMatri
                 <th className="px-4 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-black/[0.05]">
+            <tbody className="divide-y divide-rule/70">
               {visibleSkills.map((skill) => {
                 const installedCount = ALL_AGENTS.filter((a) => skill.installs[scope][a].installed).length;
                 return (
-                  <tr key={skill.id} className="transition hover:bg-white/70">
+                  <tr key={skill.id} className="transition-colors hover:bg-surface-raised/70">
                     <td className="px-4 py-3">
                       <button
+                        type="button"
                         onClick={() => onInspect(skill, "preview")}
-                        className="font-semibold text-[#14161a] hover:text-[#4956d4]"
+                        className="font-semibold text-ink transition-colors hover:text-accent-ink"
                       >
                         {skill.name}
                       </button>
-                      <p className="max-w-xs truncate text-xs text-[#6b7280]">{skill.description}</p>
+                      <p className="max-w-xs truncate text-xs text-muted">{skill.description}</p>
                     </td>
                     <td className="px-4 py-3">
                       {skill.syncStatus === "diverged" ? (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-[#f59e0b]/40 bg-[#f59e0b]/15 px-2.5 py-0.5 text-xs font-semibold text-[#b45309]">
-                          <AlertTriangle className="h-3 w-3" />
+                        <span className="inline-flex items-center gap-1 rounded-full border border-amber/40 bg-amber-soft px-2.5 py-0.5 text-xs font-semibold text-amber-ink">
+                          <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                           Diverged
                         </span>
                       ) : skill.syncStatus === "synced" ? (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-600/25 bg-emerald-500/12 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
-                          <CheckCircle2 className="h-3 w-3" />
+                        <span className="inline-flex items-center gap-1 rounded-full border border-ok/30 bg-ok-soft px-2.5 py-0.5 text-xs font-semibold text-ok-ink">
+                          <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                           Synced
                         </span>
                       ) : (
-                        <span className="inline-flex rounded-full border border-black/10 bg-black/[0.04] px-2.5 py-0.5 text-xs font-medium text-[#5c6473]">
-                          Single Agent
+                        <span className="inline-flex rounded-full border border-rule bg-surface-well px-2.5 py-0.5 text-xs font-medium text-ink-2">
+                          Single agent
                         </span>
                       )}
                     </td>
@@ -205,6 +208,7 @@ export function SyncMatrix({ skills, onRefresh, onInspect, onNotify }: SyncMatri
                       return (
                         <td key={agent} className="px-4 py-3 text-center">
                           <button
+                            type="button"
                             disabled={isBusy || st.readOnly}
                             onClick={() => toggleAgent(skill, agent)}
                             title={
@@ -214,24 +218,28 @@ export function SyncMatrix({ skills, onRefresh, onInspect, onNotify }: SyncMatri
                                   ? `Remove from ${AGENT_META[agent].label} (hash: ${st.contentHash})`
                                   : `Sync into ${AGENT_META[agent].label}`
                             }
-                            className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 font-mono text-[11px] font-semibold transition ${
+                            className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                               st.installed
                                 ? st.readOnly
-                                  ? "cursor-not-allowed border-black/10 bg-black/[0.04] text-[#6b7280]"
-                                  : `${AGENT_META[agent].badgeClass} hover:opacity-80`
-                                : "border-black/10 bg-white text-[#9ca3af] hover:border-[#6e7bf2] hover:text-[#14161a]"
+                                  ? "border-rule bg-surface-well text-muted"
+                                  : `${AGENT_META[agent].badgeClass} hover:opacity-85`
+                                : "border-rule bg-surface-raised text-muted hover:border-accent hover:text-ink"
                             }`}
                           >
                             {isBusy ? (
-                              <RefreshCw className="h-3 w-3 animate-spin" />
+                              <RefreshCw className="h-3 w-3 animate-spin" aria-hidden="true" />
                             ) : st.readOnly ? (
-                              <Lock className="h-3 w-3" />
+                              <Lock className="h-3 w-3" aria-hidden="true" />
                             ) : st.installed ? (
-                              <Check className="h-3 w-3" />
+                              <Check className="h-3 w-3" aria-hidden="true" />
                             ) : (
-                              <Minus className="h-3 w-3" />
+                              <Minus className="h-3 w-3" aria-hidden="true" />
                             )}
-                            {st.installed ? (st.contentHash?.slice(0, 6) ?? "On") : "Off"}
+                            {st.installed ? (
+                              <span className="font-mono">{st.contentHash?.slice(0, 6) ?? "On"}</span>
+                            ) : (
+                              <span>Off</span>
+                            )}
                           </button>
                         </td>
                       );
@@ -241,27 +249,30 @@ export function SyncMatrix({ skills, onRefresh, onInspect, onNotify }: SyncMatri
                       <div className="inline-flex items-center gap-1.5">
                         {installedCount >= 2 && (
                           <button
+                            type="button"
                             onClick={() => onInspect(skill, "diff")}
-                            className="inline-flex items-center gap-1 rounded-xl border border-black/10 bg-white px-2.5 py-1 text-xs font-medium text-[#14161a] hover:border-[#6e7bf2]"
+                            className="inline-flex items-center gap-1 rounded-xl border border-rule bg-surface-raised px-2.5 py-1 text-xs font-medium whitespace-nowrap text-ink transition-colors hover:border-accent"
                           >
-                            <GitCompare className="h-3.5 w-3.5" />
+                            <GitCompare className="h-3.5 w-3.5" aria-hidden="true" />
                             Diff
                           </button>
                         )}
                         <button
+                          type="button"
                           onClick={() => onInspect(skill, "edit")}
-                          className="inline-flex items-center gap-1 rounded-xl border border-black/10 bg-white px-2.5 py-1 text-xs font-medium text-[#14161a] hover:border-[#6e7bf2]"
+                          className="inline-flex items-center gap-1 rounded-xl border border-rule bg-surface-raised px-2.5 py-1 text-xs font-medium whitespace-nowrap text-ink transition-colors hover:border-accent"
                         >
-                          <Edit3 className="h-3.5 w-3.5" />
+                          <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
                           Edit
                         </button>
                         {installedCount < 3 || skill.syncStatus === "diverged" ? (
                           <button
+                            type="button"
                             disabled={busyKey === `sync:${skill.name}`}
                             onClick={() => syncRowToAll(skill)}
-                            className="rounded-xl bg-[#14161a] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#2a2f3a] disabled:opacity-50"
+                            className="rounded-xl bg-ink px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-on-accent transition-colors hover:bg-ink-2"
                           >
-                            Sync All
+                            Sync all
                           </button>
                         ) : null}
                       </div>

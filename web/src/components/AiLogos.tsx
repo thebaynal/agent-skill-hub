@@ -4,11 +4,11 @@ interface LogoProps {
   className?: string;
 }
 
-/** Anthropic Claude signature warm sunburst spark */
+/** Anthropic Claude sunburst mark */
 export function ClaudeLogo({ className = "h-7 w-7" }: LogoProps) {
   return (
-    <svg viewBox="0 0 32 32" fill="none" className={className} aria-label="Claude">
-      <g stroke="#D97757" strokeWidth="2.4" strokeLinecap="round">
+    <svg viewBox="0 0 32 32" fill="none" className={className} role="img" aria-label="Claude">
+      <g stroke="var(--color-brand-claude)" strokeWidth="2.4" strokeLinecap="round">
         <line x1="16" y1="3.5" x2="16" y2="11.5" />
         <line x1="16" y1="20.5" x2="16" y2="28.5" />
         <line x1="3.5" y1="16" x2="11.5" y2="16" />
@@ -22,16 +22,16 @@ export function ClaudeLogo({ className = "h-7 w-7" }: LogoProps) {
         <line x1="27.4" y1="11.1" x2="20.1" y2="14.1" strokeWidth="1.7" />
         <line x1="11.9" y1="17.9" x2="4.6" y2="20.9" strokeWidth="1.7" />
       </g>
-      <circle cx="16" cy="16" r="3.2" fill="#D97757" />
+      <circle cx="16" cy="16" r="3.2" fill="var(--color-brand-claude)" />
     </svg>
   );
 }
 
-/** OpenAI Codex hexagonal blossom / geometric knot */
+/** OpenAI Codex geometric knot mark */
 export function CodexLogo({ className = "h-7 w-7" }: LogoProps) {
   return (
-    <svg viewBox="0 0 32 32" fill="none" className={className} aria-label="OpenAI Codex">
-      <g stroke="#14161A" strokeWidth="1.9" strokeLinejoin="round">
+    <svg viewBox="0 0 32 32" fill="none" className={className} role="img" aria-label="OpenAI Codex">
+      <g stroke="var(--color-ink)" strokeWidth="1.9" strokeLinejoin="round">
         <path d="M16 4.5a5.2 5.2 0 0 1 4.9 3.4l4.5 2.6a5.2 5.2 0 0 1 1.9 7.1l-4.5 2.6" />
         <path d="M26 10.2a5.2 5.2 0 0 1 .1 6l-2.6 4.5a5.2 5.2 0 0 1-7.1 1.9l-4.5-2.6" />
         <path d="M26 21.8a5.2 5.2 0 0 1-5.1 2.7H15.7a5.2 5.2 0 0 1-5.2-5.2v-5.2" />
@@ -39,20 +39,20 @@ export function CodexLogo({ className = "h-7 w-7" }: LogoProps) {
         <path d="M6 21.8a5.2 5.2 0 0 1-.1-6l2.6-4.5a5.2 5.2 0 0 1 7.1-1.9l4.5 2.6" />
         <path d="M6 10.2a5.2 5.2 0 0 1 5.1-2.7h5.2a5.2 5.2 0 0 1 5.2 5.2v5.2" />
       </g>
-      <polygon points="16,12.2 19.3,14.1 19.3,17.9 16,19.8 12.7,17.9 12.7,14.1" fill="#14161A" opacity="0.12" />
+      <polygon points="16,12.2 19.3,14.1 19.3,17.9 16,19.8 12.7,17.9 12.7,14.1" fill="var(--color-ink)" opacity="0.12" />
     </svg>
   );
 }
 
-/** Google Antigravity sculpted orbital-delta emblem */
+/** Google Antigravity delta-arch mark */
 export function AntigravityLogo({ className = "h-7 w-7" }: LogoProps) {
   return (
-    <svg viewBox="0 0 32 32" fill="none" className={className} aria-label="Google Antigravity">
+    <svg viewBox="0 0 32 32" fill="none" className={className} role="img" aria-label="Google Antigravity">
       <defs>
         <linearGradient id="agy-grad" x1="4" y1="28" x2="28" y2="4" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#4F46E5" />
-          <stop offset="55%" stopColor="#6E7BF2" />
-          <stop offset="100%" stopColor="#38BDF8" />
+          <stop offset="0%" stopColor="var(--color-brand-agy-start)" />
+          <stop offset="55%" stopColor="var(--color-brand-agy-mid)" />
+          <stop offset="100%" stopColor="var(--color-brand-agy-end)" />
         </linearGradient>
       </defs>
       <path
@@ -68,7 +68,7 @@ export function AntigravityLogo({ className = "h-7 w-7" }: LogoProps) {
         strokeWidth="2.4"
         strokeLinecap="round"
       />
-      <circle cx="16" cy="12.2" r="2.1" fill="#6E7BF2" />
+      <circle cx="16" cy="12.2" r="2.1" fill="var(--color-brand-agy-mid)" />
     </svg>
   );
 }
@@ -79,18 +79,18 @@ export function AgentLogo({ agent, className }: { agent: AgentId; className?: st
   return <AntigravityLogo className={className} />;
 }
 
-/** Top-left geometric brand cube matching reference mark */
+/** Top-left geometric brand cube */
 export function BrandMark({ className = "h-7 w-7" }: LogoProps) {
   return (
-    <svg viewBox="0 0 28 28" fill="none" className={className} aria-label="skill-search">
+    <svg viewBox="0 0 28 28" fill="none" className={className} role="img" aria-label="skill-search">
       <path
         d="M14 2.5L24 8.2V19.8L14 25.5L4 19.8V8.2L14 2.5Z"
-        stroke="#14161A"
+        stroke="var(--color-ink)"
         strokeWidth="2.2"
         strokeLinejoin="round"
       />
-      <path d="M14 2.5V14M14 14L24 8.2M14 14L4 8.2" stroke="#14161A" strokeWidth="2" strokeLinecap="round" />
-      <path d="M14 14V25.5" stroke="#6E7BF2" strokeWidth="2.2" strokeLinecap="round" />
+      <path d="M14 2.5V14M14 14L24 8.2M14 14L4 8.2" stroke="var(--color-ink)" strokeWidth="2" strokeLinecap="round" />
+      <path d="M14 14V25.5" stroke="var(--color-accent)" strokeWidth="2.2" strokeLinecap="round" />
     </svg>
   );
 }
