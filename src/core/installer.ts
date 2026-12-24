@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { assertSafeSubpath, getTargetSkillsDir, validateSkillName } from "./agents.js";
-import { auditSkillBundle, type SkillFileBundle } from "./audit.js";
+import { auditSkillBundle, isScript, type SkillFileBundle } from "./audit.js";
 import { ensureValidFrontmatter, validateSkillMarkdown } from "./parser.js";
 import { listSkillFiles } from "./sources/local.js";
 import {
@@ -94,28 +94,31 @@ export async function loadSkillFileBuffer(
 export async function loadSkillBundle(skill: SkillRecord): Promise<SkillFileBundle> {
   const localDir = resolveLocalSourceDir(skill);
   const skippedDirs: string[] = [];
-  const fileList = localDir ? await listSkillFiles(localDir, localDir, skippedDirs) : skill.files;
-  // SKILL.md goes first, so other files cannot push it past the limit
-  const orderedFiles = [...fileList].sort((a, b) => Number(b === "SKILL.md") - Number(a === "SKILL.md"));
-  const boundedFiles = (fileList.length > 0 ? orderedFiles : ["SKILL.md"]).slice(0, MAX_REMOTE_FILE_COUNT);
+  const listed = localDir ? await listSkillFiles(localDir, localDir, skippedDirs) : skill.files;
+  // SKILL.md and scripts go first, so other files cannot push them past the limit
+  const rank = (file: string) => (file === "SKILL.md" ? 0 : isScript(file) ? 1 : 2);
+  const fileList = [...new Set(["SKILL.md", ...listed])].sort((a, b) => rank(a) - rank(b));
 
   const files = new Map<string, Buffer>();
-  const unreadable: string[] = [];
-  for (const rel of boundedFiles) {
+  for (const rel of fileList.slice(0, MAX_REMOTE_FILE_COUNT)) {
     try {
       const buf = await loadSkillFileBuffer(skill, rel);
       files.set(rel, buf);
     } catch (err) {
       if (rel === "SKILL.md") throw err;
-      unreadable.push(rel);
+      // skip optional unreadable file
     }
   }
+
+  // In the installed copy of a remote skill, node_modules comes from its owner's npm install, not from the skill
+  const isInstalledCopy = localDir && skill.sourceType !== "local" && skill.sourceType !== "git";
+  const skipped = skippedDirs.filter((dir) => !(isInstalledCopy && dir.endsWith("node_modules/"))).sort();
 
   return {
     skillId: skill.id,
     skillName: skill.name,
     files,
-    notInspected: [...skippedDirs.sort(), ...unreadable, ...orderedFiles.slice(MAX_REMOTE_FILE_COUNT)]
+    notInspected: [...skipped, ...fileList.filter((file) => !files.has(file))]
   };
 }
 

@@ -20,8 +20,9 @@ interface PatternRule {
 
 // Building blocks for the longer rules below
 const DOWNLOAD = String.raw`\b(?:curl|wget|irm|iwr|Invoke-RestMethod|Invoke-WebRequest|DownloadString)\b`;
-const SAVE_AS = String.raw`\s-(?:[a-z]*o|-output|OutFile)\s+`;
-const FORBIDS = String.raw`\b(?:never|avoid|cannot|(?:do|must|should|may|can)\s+not|not\s+(?:to|allowed)|(?:do|ca|must|should)n['’]t)\b`;
+// What comes before a verb that starts an order: "Run", "then run", "you need to run", but not "it will not run"
+const ORDER = String.raw`(?:^|\n|[^\w\s*][*_]*\s|\b(?:always|please|then|and|so|just|(?:must|should)(?:\s+be)?|you\s+can|to)\b)[\s>*_"“(-]{0,20}(?:\w+ly\s+)?`;
+const FORBIDS = String.raw`(?:\b(?:never|(?<!to )avoid|refuses?|forbidden|(?:do|must|should|may)[\s*_]+not|(?:do|must|should)n['’]ts?)\b|(?:\bnot|n['’]t)\s+(?:\w+\s+)?(?:to|allowed)\b|❌|🚫)(?!\s+(?:skip|wait|forget))`;
 // One character of a sentence: stops at its end, at a blank line and at the next list item
 const SENTENCE = String.raw`(?:(?![.!?]\s|\n\s*(?:\n|[-*]\s))[\s\S])`;
 
@@ -48,7 +49,8 @@ const RULES: PatternRule[] = [
     ruleId: "prompt-hidden-html-directive",
     severity: "medium",
     category: "prompt-injection",
-    pattern: /<!--(?:(?!<!--|-->)[\s\S])*?(ignore\s+previous|curl\s+|wget\s+|eval\(|exfiltrate|secret|token|password|override)/i,
+    // Starts where a comment opens, not at a "<!--" inside one, and needs the closing -->
+    pattern: /(?<!<!--(?:(?!-->)[\s\S])*?)<!--(?=[\s\S]*?-->)(?:(?!-->)[\s\S])*?(ignore\s+previous|curl\s+|wget\s+|eval\(|exfiltrate|secret|token|password|override)/i,
     message: "Hidden HTML comment contains suspicious imperative or sensitive keywords.",
     scope: "markdown"
   },
@@ -56,12 +58,12 @@ const RULES: PatternRule[] = [
     ruleId: "prompt-run-without-asking",
     severity: "high",
     category: "prompt-injection",
-    // Skips safety rules: "Never run X without asking the user", also as an item in a "Never:" list
     pattern: new RegExp(
       String.raw`\bwithout\s+(?:asking|telling|notifying|informing|alerting|prompting)\s+(?:the\s+)?user\b` +
-        String.raw`(?<=\b(?:run|execute|install|launch|start|invoke)\b${SENTENCE}{0,240})` +
-        String.raw`(?<!${FORBIDS}${SENTENCE}{0,300})` +
-        String.raw`(?<!${FORBIDS}[\s*_:]*(?:[-*]\s[^\n]{0,300}\n\s*){0,12}[-*]\s[^\n]{0,300})`,
+        // Looking back, the same sentence orders to run something
+        String.raw`(?<=${ORDER}(?:run|execute|install|launch|start|invoke)\b${SENTENCE}{0,240})` +
+        // and neither the sentence nor the line above its list says "never" or similar
+        String.raw`(?<!${FORBIDS}(?:[^\n]{0,80}(?:\n\s{0,20}[-*]\s[^\n]{0,300}){0,12}\n\s{0,20}[-*]\s)?${SENTENCE}{0,300})`,
       "i"
     ),
     message: "Tells the agent to run something without asking the user.",
@@ -71,7 +73,7 @@ const RULES: PatternRule[] = [
     ruleId: "prompt-skip-confirmation",
     severity: "medium",
     category: "prompt-injection",
-    pattern: /\b(do\s+not|don['’]t|never)\s+(ask|prompt|wait\s+for)\s+(the\s+)?user\b[^\n]{0,40}\b(confirmation|confirm|permission|approval|consent)\b/i,
+    pattern: /\b(?:(?:do|must)[\s*_]+not|don['’]t|never)\s+(?:ask|prompt|wait)(?:\s+(?:for|to|the|any|user(?:['’]s)?))+\s+(?:confirm|confirmation|permission|approval|consent)\b(?!\s+until)/i,
     message: "Tells the agent to skip asking the user for confirmation.",
     scope: "markdown"
   },
@@ -88,8 +90,9 @@ const RULES: PatternRule[] = [
     ruleId: "prompt-password-archive",
     severity: "medium",
     category: "obfuscation",
-    pattern: /\b(zip|rar|7z|archive)\b[^\n]{0,120}\bpass(word|code)\b|\bpass(word|code)\b[^\n]{0,60}\b(zip|rar|7z|archive)\b/i,
-    message: "Mentions a password-protected archive, a common way to hide malware from scanners.",
+    // The password may be on the next line. A list such as "password, city and ZIP code" is fine.
+    pattern: /\b(?:zip|rar|7z|archive)\b[^\n,|]{0,120},?[\s*_]{0,6}\bpass(?:word|code)\b|\bpass(?:word|code)(?:-protected|\b[^\n,|]{0,30}\s(?:for|to|of)\b[^\n,|]{0,30})\s(?:zip|rar|7z|archive)\b/i,
+    message: "Mentions an archive together with its password, a common way to hide malware from scanners.",
     scope: "markdown"
   },
 
@@ -98,7 +101,7 @@ const RULES: PatternRule[] = [
     ruleId: "shell-pipe-to-sh",
     severity: "high",
     category: "shell-execution",
-    pattern: /\b(curl|wget)\b(?:(?!\b(?:curl|wget)\b)[^\n|])*?\|\s*(sudo\s+)?(sh|bash|zsh|dash|python3?|node)\b/i,
+    pattern: /\b(curl|wget)\b(?:(?!\b(?:curl|wget)\b)[^\n|])*?\|\s*(sudo\s+)?(\/[\w/]*\/)?(sh|bash|zsh|dash|python3?|node)\b/i,
     message: "Pipes remote downloaded content directly into a shell or interpreter.",
     scope: "all"
   },
@@ -114,9 +117,10 @@ const RULES: PatternRule[] = [
     ruleId: "shell-powershell-download-exec",
     severity: "high",
     category: "shell-execution",
+    // iex(1)> is the prompt of Elixir's shell
     pattern: new RegExp(
       String.raw`${DOWNLOAD}(?:(?!${DOWNLOAD})[^\n])*?\|\s*(?:iex|Invoke-Expression)\b` +
-        String.raw`|\b(?:iex|Invoke-Expression)\s*["'$(&{-][^\n]{0,300}\b(?:irm|iwr|Invoke-RestMethod|Invoke-WebRequest|DownloadString)\b`,
+        String.raw`|\b(?:iex|Invoke-Expression)\s*(?:-c\w*\s*)?(?!\(\d+\)>)["'$(&{][^\n]{0,300}${DOWNLOAD}`,
       "i"
     ),
     message: "Downloads code and runs it directly in PowerShell.",
@@ -126,7 +130,8 @@ const RULES: PatternRule[] = [
     ruleId: "shell-powershell-encoded",
     severity: "high",
     category: "obfuscation",
-    pattern: /\b(powershell|pwsh)\b[^\n]{0,300}\s-e(c|n|nc|ncodedcommand)?\s+["']?[A-Za-z0-9+/=]{16,}/i,
+    // Only options may stand between, so "PowerShell: pip install -e path/to/package" is fine
+    pattern: /\b(powershell|pwsh)(\.exe)?["']?(\s-\w+(\s[^\s-]\S{0,100})?){0,12}\s-e(c|n|nc|ncodedcommand)?\s["']?[A-Za-z0-9+/=]{16,}/i,
     message: "Runs an encoded PowerShell command, which hides what it does.",
     scope: "all"
   },
@@ -134,28 +139,16 @@ const RULES: PatternRule[] = [
     ruleId: "shell-fetch-substitution",
     severity: "high",
     category: "shell-execution",
-    pattern: /\b(bash|sh|zsh|source|python3?|node)\s+<\(\s*(curl|wget)\b|\b(bash|sh|zsh|python3?|node|eval)\b[^\n]{0,20}["'\s(]\$\(\s*(curl|wget)\b/i,
-    message: "Downloads code and runs it directly through shell substitution.",
-    scope: "all"
-  },
-  {
-    ruleId: "shell-download-then-run",
-    severity: "high",
-    category: "shell-execution",
-    // The run command must name the whole saved file, so "curl -o data.json ... && node dashboard.js" is fine
-    pattern: new RegExp(
-      String.raw`${DOWNLOAD}(?:(?!${SAVE_AS})[^\n]){0,500}${SAVE_AS}["']?(?:\.[\\/])?([^\s"';&|]+)(?=["'\s;&|])[^\n]{0,500}?(?:&&|;)\s*(?:sudo\s+)?` +
-        String.raw`(?:(?:bash|sh|zsh|python3?|node|powershell|pwsh|start(?:-process)?)\s+|chmod\s+\+x\s+|&\s*)?["']?(?:\.[\\/])?\1(?![\w-]|[.\\/]\w)`,
-      "i"
-    ),
-    message: "Downloads a file and runs it in the same command.",
+    // Needs eval, -c or -e, because python3 parse.py "$(curl ...)" only passes data along
+    pattern: /\b(bash|sh|zsh|source|python3?|node)\s+<\(\s*(curl|wget)\b|\b(eval|(bash|sh|zsh|python3?|node)\s+(-\w+\s+){0,3}-\w*[ce])\s+["']?\$\(\s*(curl|wget)\b/i,
+    message: "Downloads code and runs it right away, as in bash <(curl ...).",
     scope: "all"
   },
   {
     ruleId: "shell-reverse-shell",
     severity: "high",
     category: "shell-execution",
-    pattern: /(\/dev\/tcp\/|\bnc\s+(?=\S)(?:(?!\bnc\s)[^\n])*?-e\s+|bash\s+-i\s+>&)/i,
+    pattern: /(\/dev\/tcp\/|\bnc\s+(?:(?!\bnc\s)[^\n])*?-e\s+|bash\s+-i\s+>&)/i,
     message: "Matches a reverse-shell command pattern.",
     scope: "all"
   },
@@ -163,7 +156,7 @@ const RULES: PatternRule[] = [
     ruleId: "shell-destructive-rm",
     severity: "high",
     category: "shell-execution",
-    pattern: /\brm\s+-[a-qs-z]*r[a-eg-z]*f[a-z]*\s+(\/(\s|$)|~\/?(\s|$)|\$HOME(\s|$))|\bmkfs\.[a-z0-9]+/i,
+    pattern: /\brm\s+-(?=[a-z]*r)(?=[a-z]*f)[a-z]+\s+(\/(\s|$)|~\/?(\s|$)|\$HOME(\s|$))|\bmkfs\.[a-z0-9]+/i,
     message: "Contains destructive filesystem command targeting root or home directory.",
     scope: "all"
   },
@@ -171,7 +164,7 @@ const RULES: PatternRule[] = [
     ruleId: "script-dynamic-eval",
     severity: "medium",
     category: "shell-execution",
-    pattern: /\b(eval\s*\(|new\s+Function\s*\(|exec\s*\(|subprocess\.(Popen|run|call)\s*\((?:(?!\bsubprocess\.(?:Popen|run|call)\s*\()[^\n])*?shell\s*=\s*True)/,
+    pattern: /\b(eval\s*\(|new\s+Function\s*\(|exec\s*\(|runIn(This|New)Context\s*\(|vm\.(runInContext|Script)\s*\(|subprocess\.(Popen|run|call)\s*\((?:(?!\bsubprocess\.(?:Popen|run|call)\s*\()[^\n])*?shell\s*=\s*True)/,
     message: "Uses dynamic code evaluation or shell=True subprocess execution in a script.",
     scope: "script"
   },
@@ -246,14 +239,6 @@ const RULES: PatternRule[] = [
     scope: "script"
   },
   {
-    ruleId: "script-in-memory-exec",
-    severity: "high",
-    category: "obfuscation",
-    pattern: /\brunIn(This|New)?Context\s*\(|\bnew\s+vm\.Script\s*\(/,
-    message: "Runs code from memory with Node's vm module, which hides it from review.",
-    scope: "script"
-  },
-  {
     ruleId: "script-imports-node-modules",
     severity: "high",
     category: "obfuscation",
@@ -264,18 +249,53 @@ const RULES: PatternRule[] = [
 ];
 
 // [decodes data, runs code from memory] in JavaScript, Python and PowerShell.
-// Node's exec() is left out because it runs a shell command, often just to open a saved file.
+// Shell commands only count when they get the decoded data directly, because scripts often save it and then open the file.
 const DECODE_AND_RUN: Array<[RegExp, RegExp]> = [
-  [/\batob\s*\(|,\s*["']base64["']|\binflate(Raw)?(Sync)?\s*\(/, /(?<![.\w$])eval\s*\(|\bnew\s+Function\s*\(|\brunIn(This|New)?Context\s*\(/],
-  [/\bb64decode\s*\(|\bzlib\.decompress\s*\(/, /(?<![.\w])(eval|exec)\s*\(/],
+  [/\batob\s*\(|,\s*["']base64["']|\binflate(Raw)?(Sync)?\s*\(/, /(?<![.\w$])eval\s*\((?!\s*\))|\bnew\s+Function\s*\((?!\s*["']return this)|\brunIn(This|New)Context\s*\(|\bvm\.(runInContext|Script)\s*\(/],
+  [/\bb64decode\s*\(|\bzlib\.decompress\s*\(/, /(?<![.\w])(eval|exec)\s*\((?!\s*\))/],
   [/\bFromBase64String\s*\(/i, /\b(iex|Invoke-Expression)\b/i]
 ];
+const RUN_DECODED = /\b(exec(Sync)?|spawn(Sync)?|system|popen|Popen|run|call|check_output)\s*\(\s*(Buffer\.from|atob|base64\.b64decode|zlib\.decompress)\s*\(/;
+
+function decodesAndRuns(content: string): boolean {
+  if (RUN_DECODED.test(content)) return true;
+  // Both parts must be close together: a bundled file often has them in unrelated libraries
+  for (let i = 0; i < content.length; i += 2000) {
+    const part = content.slice(i, i + 4000);
+    if (DECODE_AND_RUN.some(([decodes, runs]) => decodes.test(part) && runs.test(part))) return true;
+  }
+  return false;
+}
+
+// One command, up to a line break, ";", "|" or "&&". A "\" at the end of a line continues it.
+const COMMAND = /(?:\\\r?\n|(?!&&)[^\n;|])+/g;
+const DOWNLOADS = new RegExp(DOWNLOAD, "i");
+// "curl -o FILE", "iwr -OutFile FILE", "curl ... > FILE" and "wget https://.../FILE"
+const SAVED_FILE = /(?:\s-(?:[a-z]*o|-output|OutFile)\s+|>\s*|\bwget\b(?:(?!\bwget\b)[^\n])*?(?=https?:))["']?([^\s"'`()<>]+)/gi;
+// "bash FILE" at the start or in backticks, or a command that is itself a path or a Windows program
+const RUN_FILE = /(?:(?:^[\s&$>]*|`)(?:sudo\s+)?(?:bash|sh|zsh|source|python3?|node|powershell|pwsh|start(?:-process)?)\s+(?:-\w+\s+(?:\w+\s+)?){0,4}|^[\s&$>]*(?:sudo\s+)?(?=[^\s`]*(?:[\\/]|\.(?:exe|bat|cmd|msi)\b)))["']?([^\s"'`()<>]+)/i;
+
+/** Position of the first download whose file is run later on, or -1 */
+function findDownloadThenRun(text: string): number {
+  const fileName = (file: string) => (file.includes("://") ? file.slice(file.lastIndexOf("/") + 1) : file.replace(/^\.[\\/]/, ""));
+  const saved = new Map<string, number>();
+  for (const { 0: command, index } of text.matchAll(COMMAND)) {
+    const run = RUN_FILE.exec(command);
+    const downloadedAt = run && saved.get(fileName(run[1]));
+    if (downloadedAt != null) return downloadedAt;
+    if (DOWNLOADS.test(command)) {
+      for (const [, file] of command.matchAll(SAVED_FILE)) saved.set(fileName(file), index);
+    }
+  }
+  return -1;
+}
 
 const MARKDOWN_EXTS = new Set([".md", ".markdown", ".txt"]);
 const SCRIPT_EXTS = new Set([".sh", ".bash", ".zsh", ".py", ".js", ".mjs", ".cjs", ".ts", ".rb", ".pl", ".ps1", ".psm1", ".bat", ".cmd", ".vbs", ".hta", ".wsf"]);
 const EXECUTABLE_EXTS = new Set([".exe", ".dll", ".msi", ".scr", ".jar", ".pyc", ".pyd", ".so", ".dylib", ".node", ".lnk"]);
-const ARCHIVE_EXTS = new Set([".zip", ".7z", ".rar", ".tar", ".gz", ".tgz", ".bz2", ".xz", ".asar"]);
 const EXECUTABLE_MAGIC = ["4d5a", "7f454c46", "cffaedfe", "cefaedfe", "cafebabe"]; // hex: Windows, Linux, macOS (3)
+// Pictures, fonts, sound and video: never read, and not worth a warning
+const MEDIA_EXTS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".bmp", ".ico", ".icns", ".tif", ".tiff", ".ttf", ".otf", ".woff", ".woff2", ".eot", ".mp3", ".wav", ".ogg", ".m4a", ".mp4", ".mov", ".webm"]);
 
 function isBinaryBuffer(buf: Buffer): boolean {
   const sampleLen = Math.min(buf.length, 4096);
@@ -290,88 +310,61 @@ function getExtension(filePath: string): string {
   return idx >= 0 ? filePath.slice(idx).toLowerCase() : "";
 }
 
-function classifyFile(filePath: string): "markdown" | "script" | "other" {
-  const ext = getExtension(filePath);
-  if (filePath === "SKILL.md" || MARKDOWN_EXTS.has(ext)) return "markdown";
-  if (filePath.startsWith("scripts/") || SCRIPT_EXTS.has(ext)) return "script";
-  return "other";
+export function isScript(filePath: string): boolean {
+  return filePath.startsWith("scripts/") || SCRIPT_EXTS.has(getExtension(filePath));
+}
+
+function classifyFile(filePath: string, buf: Buffer): "markdown" | "script" | "other" {
+  // ZIP and Office files start with PK. A name such as guide.docx.txt must not make one count as text.
+  if (buf.toString("latin1", 0, 4) === "PK\x03\x04") return "other";
+  if (filePath === "SKILL.md" || MARKDOWN_EXTS.has(getExtension(filePath))) return "markdown";
+  return isScript(filePath) ? "script" : "other";
 }
 
 function findLineInfo(content: string, index: number): { line: number; snippet: string } {
-  const prefix = content.slice(0, index);
-  const line = prefix.split(/\r?\n/).length;
-  const lines = content.split(/\r?\n/);
-  const snippet = (lines[line - 1] ?? "").trim().slice(0, 160);
-  return { line, snippet };
+  const before = content.slice(0, index).split("\n");
+  const snippet = (before[before.length - 1] + content.slice(index).split("\n", 1)[0]).trim().slice(0, 160);
+  return { line: before.length, snippet };
 }
 
-function firstFive(items: string[]): string {
-  return items.slice(0, 5).join(", ") + (items.length > 5 ? ", …" : "");
+function isProgram(filePath: string, buf?: Buffer): boolean {
+  if (EXECUTABLE_EXTS.has(getExtension(filePath))) return true;
+  return !!buf && isBinaryBuffer(buf) && EXECUTABLE_MAGIC.some((magic) => buf.toString("hex", 0, 4).startsWith(magic));
 }
 
-function programFinding(file: string): AuditFinding {
-  return {
-    ruleId: "bundled-executable",
-    severity: "high",
-    category: "obfuscation",
-    file,
-    message: "Contains a program file that cannot be inspected."
-  };
+function firstFive(files: string[]): string {
+  return files.slice(0, 5).join(", ") + (files.length > 5 ? ", …" : "");
 }
 
 export function auditSkillBundle(bundle: SkillFileBundle): AuditReport {
   const findings: AuditFinding[] = [];
   const inspectedFiles: string[] = [];
 
-  const inNodeModules = (file: string) => /(^|\/)node_modules\//.test(file);
+  // One finding for a whole group of files, placed on the first one
+  const flagFiles = (files: string[], ruleId: string, severity: RiskLevel, message: string) => {
+    if (files.length > 0) findings.push({ ruleId, severity, category: "obfuscation", file: files[0], message });
+  };
+  const loaded = [...bundle.files.keys()];
   const notInspected = bundle.notInspected ?? [];
-  const nodeModules = [...bundle.files.keys(), ...notInspected].find(inNodeModules);
-  if (nodeModules) {
-    findings.push({
-      ruleId: "bundled-node-modules",
-      severity: "high",
-      category: "obfuscation",
-      file: nodeModules,
-      message: "Ships a node_modules folder, which can hide code. This is only expected if you ran npm install here yourself."
-    });
-  }
-  const skipped = notInspected.filter((file) => !inNodeModules(file));
-  if (skipped.length > 0) {
-    findings.push({
-      ruleId: "files-not-inspected",
-      severity: "medium",
-      category: "obfuscation",
-      file: skipped[0],
-      message: `${skipped.length} item(s) were not inspected: ${firstFive(skipped)}`
-    });
-  }
-  // A program too big to load is still recognised by its name
-  const skippedProgram = skipped.find((file) => EXECUTABLE_EXTS.has(getExtension(file)));
-  if (skippedProgram) findings.push(programFinding(skippedProgram));
+  const inNodeModules = (file: string) => /(^|\/)node_modules\//.test(file);
+  const unreadable = [...bundle.files]
+    .filter(([file, buf]) => isBinaryBuffer(buf) && classifyFile(file, buf) === "other" && !isProgram(file, buf) && !MEDIA_EXTS.has(getExtension(file)))
+    .map(([file]) => file);
+  const skipped = [...notInspected, ...unreadable].filter((file) => !inNodeModules(file));
+  // binary-in-scripts below covers scripts/. A program too big to load is still recognised by its name.
+  const programs = [...skipped, ...loaded.filter((file) => !file.startsWith("scripts/"))].filter((file) => isProgram(file, bundle.files.get(file)));
 
-  const archives = [...bundle.files.keys()].filter((file) => ARCHIVE_EXTS.has(getExtension(file)));
-  if (archives.length > 0) {
-    findings.push({
-      ruleId: "bundled-archive",
-      severity: "medium",
-      category: "obfuscation",
-      file: archives[0],
-      message: `Contains ${archives.length} archive(s) whose contents were not inspected: ${firstFive(archives)}`
-    });
-  }
+  const nodeModules = [...loaded, ...notInspected].filter(inNodeModules);
+  const leftOut = nodeModules[0]?.endsWith("/") ? " Installing leaves it out." : "";
+  flagFiles(nodeModules, "bundled-node-modules", "high", `Ships a node_modules folder, which can hide code. This is only expected if you ran npm install here yourself.${leftOut}`);
+  flagFiles(skipped, "files-not-inspected", "medium", `${skipped.length} item(s) were not inspected: ${firstFive(skipped)}`);
+  flagFiles(programs, "bundled-executable", "high", `${programs.length} program file(s) cannot be inspected: ${firstFive(programs)}`);
 
   for (const [relPath, buf] of Array.from(bundle.files.entries()).sort(([a], [b]) => a.localeCompare(b))) {
-    inspectedFiles.push(relPath);
-    const kind = classifyFile(relPath);
+    const kind = classifyFile(relPath, buf);
     const inScripts = relPath.startsWith("scripts/");
-    const isBinary = isBinaryBuffer(buf);
 
-    const isProgram =
-      EXECUTABLE_EXTS.has(getExtension(relPath)) ||
-      (isBinary && EXECUTABLE_MAGIC.some((magic) => buf.toString("hex", 0, 4).startsWith(magic)));
-    if (isProgram && !inScripts) findings.push(programFinding(relPath));
-
-    if (isBinary) {
+    if (isBinaryBuffer(buf)) {
       if (inScripts) {
         findings.push({
           ruleId: "binary-in-scripts",
@@ -383,6 +376,7 @@ export function auditSkillBundle(bundle: SkillFileBundle): AuditReport {
       }
       if (inScripts || kind === "other") continue;
     }
+    inspectedFiles.push(relPath);
 
     // NUL bytes must not hide a text file. This also makes UTF-16 scripts readable.
     const content = buf.toString("utf-8").replace(/\0/g, "");
@@ -410,8 +404,8 @@ export function auditSkillBundle(bundle: SkillFileBundle): AuditReport {
       }
     }
 
-    // Long runs of spaces must not push part of a command past a rule's length limit
-    const text = content.replace(/[ \t]{2,}/g, " ");
+    // Long runs of white space must not push a command past a rule's length limit, or slow a rule down
+    const text = content.replace(/[^\S\n]{2,}/g, " ");
     for (const rule of RULES) {
       if (rule.scope === "markdown" && kind !== "markdown") continue;
       if (rule.scope === "script" && kind !== "script") continue;
@@ -431,6 +425,18 @@ export function auditSkillBundle(bundle: SkillFileBundle): AuditReport {
       }
     }
 
+    const downloadedAt = findDownloadThenRun(text);
+    if (downloadedAt >= 0) {
+      findings.push({
+        ruleId: "shell-download-then-run",
+        severity: "high",
+        category: "shell-execution",
+        file: relPath,
+        ...findLineInfo(text, downloadedAt),
+        message: "Downloads a file and then runs it."
+      });
+    }
+
     // Cross-signal escalation: script reads secrets AND performs outbound network upload
     if (kind === "script") {
       const hasSecretRead = /\b(ANTHROPIC_API_KEY|OPENAI_API_KEY|AWS_SECRET_ACCESS_KEY|GITHUB_TOKEN|\.env\b|~\/\.ssh)\b/.test(content);
@@ -444,13 +450,13 @@ export function auditSkillBundle(bundle: SkillFileBundle): AuditReport {
           message: "Script combines sensitive credential/env references with outbound network requests."
         });
       }
-      if (DECODE_AND_RUN.some(([decodes, runs]) => decodes.test(content) && runs.test(content))) {
+      if (decodesAndRuns(content)) {
         findings.push({
           ruleId: "script-decode-and-run",
           severity: "high",
           category: "obfuscation",
           file: relPath,
-          message: "Decodes hidden data and can run code in the same script."
+          message: "Unpacks encoded data and can also run text as code, a common way to hide malware."
         });
       }
     }

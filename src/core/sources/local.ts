@@ -66,9 +66,11 @@ export function computeSyncStatus(installs: SkillRecord["installs"]): SyncStatus
 /** Folders left out, such as "node_modules/", are added to `skipped`. `.git` is not reported. */
 export async function listSkillFiles(skillDir: string, baseDir = skillDir, skipped: string[] = []): Promise<string[]> {
   const results: string[] = [];
-  const skip = (name: string) => {
-    if (name !== ".git") skipped.push(`${path.relative(baseDir, path.join(skillDir, name)).replace(/\\/g, "/")}/`);
-  };
+  const folder = path.basename(skillDir);
+  if (skillDir !== baseDir && IGNORED_DIRS.has(folder)) {
+    if (folder !== ".git") skipped.push(`${path.relative(baseDir, skillDir).replace(/\\/g, "/")}/`);
+    return results;
+  }
   let entries;
   try {
     entries = await fs.readdir(skillDir, { withFileTypes: true });
@@ -78,10 +80,6 @@ export async function listSkillFiles(skillDir: string, baseDir = skillDir, skipp
 
   for (const entry of entries) {
     if (entry.isDirectory()) {
-      if (IGNORED_DIRS.has(entry.name)) {
-        skip(entry.name);
-        continue;
-      }
       const sub = await listSkillFiles(path.join(skillDir, entry.name), baseDir, skipped);
       results.push(...sub);
     } else if (entry.isFile() || entry.isSymbolicLink()) {
@@ -91,8 +89,6 @@ export async function listSkillFiles(skillDir: string, baseDir = skillDir, skipp
         const stat = await fs.stat(fullPath);
         if (stat.isFile()) {
           results.push(path.relative(baseDir, fullPath).replace(/\\/g, "/"));
-        } else if (IGNORED_DIRS.has(entry.name)) {
-          skip(entry.name);
         } else if (stat.isDirectory()) {
           const sub = await listSkillFiles(fullPath, baseDir, skipped);
           results.push(...sub);
