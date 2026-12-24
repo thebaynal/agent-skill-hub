@@ -1,6 +1,6 @@
 # Agent Skill Hub (`skill-search`)
 
-[![CI](https://github.com/thebaynal/agent-skill-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/thebaynal/agent-skill-hub/actions/workflows/ci.yml)
+[![CI](https://github.com/thebaynal/skill-search/actions/workflows/ci.yml/badge.svg)](https://github.com/thebaynal/skill-search/actions/workflows/ci.yml)
 [![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![MCP Compatible](https://img.shields.io/badge/MCP-10%20Tools-6e7bf2)](https://modelcontextprotocol.io/)
@@ -117,8 +117,8 @@ flowchart LR
 **Requirements:** Node.js `>= 20` and `git`.
 
 ```bash
-git clone https://github.com/thebaynal/agent-skill-hub.git
-cd agent-skill-hub
+git clone https://github.com/thebaynal/skill-search.git
+cd skill-search
 npm ci
 npm run build
 ```
