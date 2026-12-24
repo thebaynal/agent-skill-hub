@@ -102,6 +102,46 @@ Check tests, security, and edge cases.
     expect(removed[0].removed).toBe(true);
   });
 
+  async function writeSkillWithUnlistedFiles(skillDir: string) {
+    const files = {
+      "SKILL.md": "---\nname: my-skill\ndescription: My own skill.\n---\n\n# My Skill\n",
+      "notes.md": "notes",
+      ".git/config": "git",
+      "dist/app.js": "built",
+      "node_modules/dep/index.js": "dep",
+      "big.bin": "x".repeat(2 * 1024 * 1024 + 1)
+    };
+    for (const [rel, data] of Object.entries(files)) {
+      await fs.mkdir(path.dirname(path.join(skillDir, rel)), { recursive: true });
+      await fs.writeFile(path.join(skillDir, rel), data);
+    }
+  }
+
+  it("keeps every file when a local skill is installed to the agent it already lives in", async () => {
+    const skillDir = path.join(homeDir, ".claude", "skills", "my-skill");
+    await writeSkillWithUnlistedFiles(skillDir);
+    // Installing copies at most 100 files
+    for (let i = 0; i < 100; i++) await fs.writeFile(path.join(skillDir, `ref-${i}.md`), "ref");
+    const before = (await fs.readdir(skillDir, { recursive: true })).sort();
+
+    const res = await service.install("local:my-skill", { targets: ["claude", "codex"], scope: "global" });
+
+    expect((await fs.readdir(skillDir, { recursive: true })).sort()).toEqual(before);
+    expect(res.targets.map((t) => t.agent)).toEqual(["claude", "codex"]);
+    expect(await fs.readFile(path.join(homeDir, ".codex", "skills", "my-skill", "notes.md"), "utf-8")).toBe("notes");
+  });
+
+  it("keeps every file when syncing between agents that share one folder through a link", async () => {
+    const skillDir = path.join(homeDir, ".claude", "skills", "my-skill");
+    await writeSkillWithUnlistedFiles(skillDir);
+    await fs.symlink(path.join(homeDir, ".claude"), path.join(homeDir, ".codex"), "junction");
+    const before = (await fs.readdir(skillDir, { recursive: true })).sort();
+
+    await service.sync("my-skill", "claude", ["codex"], "global");
+
+    expect((await fs.readdir(skillDir, { recursive: true })).sort()).toEqual(before);
+  });
+
   it("indexes a private/team Git repo and blocks high-risk remote skills until acknowledged", async () => {
     const teamRepoDir = path.join(tmpRoot, "team-skills-origin");
     const safeSkillDir = path.join(teamRepoDir, "skills", "deploy-check");
