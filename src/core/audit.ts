@@ -5,6 +5,8 @@ export interface SkillFileBundle {
   skillId: string;
   skillName: string;
   files: Map<string, Buffer>;
+  /** Skipped folders (ending in "/") and files that were not loaded */
+  notInspected?: string[];
 }
 
 interface PatternRule {
@@ -271,6 +273,9 @@ const DECODE_AND_RUN: Array<[RegExp, RegExp]> = [
 
 const MARKDOWN_EXTS = new Set([".md", ".markdown", ".txt"]);
 const SCRIPT_EXTS = new Set([".sh", ".bash", ".zsh", ".py", ".js", ".mjs", ".cjs", ".ts", ".rb", ".pl", ".ps1", ".psm1", ".bat", ".cmd", ".vbs", ".hta", ".wsf"]);
+const EXECUTABLE_EXTS = new Set([".exe", ".dll", ".msi", ".scr", ".jar", ".pyc", ".pyd", ".so", ".dylib", ".node", ".lnk"]);
+const ARCHIVE_EXTS = new Set([".zip", ".7z", ".rar", ".tar", ".gz", ".tgz", ".bz2", ".xz", ".asar"]);
+const EXECUTABLE_MAGIC = ["4d5a", "7f454c46", "cffaedfe", "cefaedfe", "cafebabe"]; // hex: Windows, Linux, macOS (3)
 
 function isBinaryBuffer(buf: Buffer): boolean {
   const sampleLen = Math.min(buf.length, 4096);
@@ -300,16 +305,74 @@ function findLineInfo(content: string, index: number): { line: number; snippet: 
   return { line, snippet };
 }
 
+function firstFive(items: string[]): string {
+  return items.slice(0, 5).join(", ") + (items.length > 5 ? ", …" : "");
+}
+
+function programFinding(file: string): AuditFinding {
+  return {
+    ruleId: "bundled-executable",
+    severity: "high",
+    category: "obfuscation",
+    file,
+    message: "Contains a program file that cannot be inspected."
+  };
+}
+
 export function auditSkillBundle(bundle: SkillFileBundle): AuditReport {
   const findings: AuditFinding[] = [];
   const inspectedFiles: string[] = [];
 
+  const inNodeModules = (file: string) => /(^|\/)node_modules\//.test(file);
+  const notInspected = bundle.notInspected ?? [];
+  const nodeModules = [...bundle.files.keys(), ...notInspected].find(inNodeModules);
+  if (nodeModules) {
+    findings.push({
+      ruleId: "bundled-node-modules",
+      severity: "high",
+      category: "obfuscation",
+      file: nodeModules,
+      message: "Ships a node_modules folder, which can hide code. This is only expected if you ran npm install here yourself."
+    });
+  }
+  const skipped = notInspected.filter((file) => !inNodeModules(file));
+  if (skipped.length > 0) {
+    findings.push({
+      ruleId: "files-not-inspected",
+      severity: "medium",
+      category: "obfuscation",
+      file: skipped[0],
+      message: `${skipped.length} item(s) were not inspected: ${firstFive(skipped)}`
+    });
+  }
+  // A program too big to load is still recognised by its name
+  const skippedProgram = skipped.find((file) => EXECUTABLE_EXTS.has(getExtension(file)));
+  if (skippedProgram) findings.push(programFinding(skippedProgram));
+
+  const archives = [...bundle.files.keys()].filter((file) => ARCHIVE_EXTS.has(getExtension(file)));
+  if (archives.length > 0) {
+    findings.push({
+      ruleId: "bundled-archive",
+      severity: "medium",
+      category: "obfuscation",
+      file: archives[0],
+      message: `Contains ${archives.length} archive(s) whose contents were not inspected: ${firstFive(archives)}`
+    });
+  }
+
   for (const [relPath, buf] of Array.from(bundle.files.entries()).sort(([a], [b]) => a.localeCompare(b))) {
     inspectedFiles.push(relPath);
     const kind = classifyFile(relPath);
+    const inScripts = relPath.startsWith("scripts/");
+    const isBinary = isBinaryBuffer(buf);
 
-    if (isBinaryBuffer(buf)) {
-      if (relPath.startsWith("scripts/")) {
+    const isProgram =
+      EXECUTABLE_EXTS.has(getExtension(relPath)) ||
+      (isBinary && EXECUTABLE_MAGIC.some((magic) => buf.toString("hex", 0, 4).startsWith(magic)));
+    if (isProgram && !inScripts) findings.push(programFinding(relPath));
+
+    if (isBinary) {
+      if (inScripts) {
         findings.push({
           ruleId: "binary-in-scripts",
           severity: "high",
@@ -318,10 +381,11 @@ export function auditSkillBundle(bundle: SkillFileBundle): AuditReport {
           message: "Opaque binary file detected inside scripts/ directory; cannot be statically audited."
         });
       }
-      continue;
+      if (inScripts || kind === "other") continue;
     }
 
-    const content = buf.toString("utf-8");
+    // NUL bytes must not hide a text file. This also makes UTF-16 scripts readable.
+    const content = buf.toString("utf-8").replace(/\0/g, "");
 
     if (relPath === "SKILL.md") {
       const validation = validateSkillMarkdown(content, bundle.skillName);

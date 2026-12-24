@@ -93,24 +93,29 @@ export async function loadSkillFileBuffer(
 
 export async function loadSkillBundle(skill: SkillRecord): Promise<SkillFileBundle> {
   const localDir = resolveLocalSourceDir(skill);
-  const fileList = localDir ? await listSkillFiles(localDir) : skill.files;
-  const boundedFiles = (fileList.length > 0 ? fileList : ["SKILL.md"]).slice(0, MAX_REMOTE_FILE_COUNT);
+  const skippedDirs: string[] = [];
+  const fileList = localDir ? await listSkillFiles(localDir, localDir, skippedDirs) : skill.files;
+  // SKILL.md goes first, so other files cannot push it past the limit
+  const orderedFiles = [...fileList].sort((a, b) => Number(b === "SKILL.md") - Number(a === "SKILL.md"));
+  const boundedFiles = (fileList.length > 0 ? orderedFiles : ["SKILL.md"]).slice(0, MAX_REMOTE_FILE_COUNT);
 
   const files = new Map<string, Buffer>();
+  const unreadable: string[] = [];
   for (const rel of boundedFiles) {
     try {
       const buf = await loadSkillFileBuffer(skill, rel);
       files.set(rel, buf);
     } catch (err) {
       if (rel === "SKILL.md") throw err;
-      // skip optional unreadable file
+      unreadable.push(rel);
     }
   }
 
   return {
     skillId: skill.id,
     skillName: skill.name,
-    files
+    files,
+    notInspected: [...skippedDirs.sort(), ...unreadable, ...orderedFiles.slice(MAX_REMOTE_FILE_COUNT)]
   };
 }
 
