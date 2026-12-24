@@ -153,7 +153,7 @@ export function createSkillSearchMcpServer(service: SkillSearchService): McpServ
     "audit_skill",
     {
       description:
-        "Run static trust and security inspection across a skill's SKILL.md, references, and scripts/ before using or installing it. Detects prompt injection, invisible Unicode, curl|sh, destructive commands, credential access, and data exfiltration.",
+        "Run static trust and security inspection across a skill's SKILL.md, references, and scripts/ before using or installing it. Detects prompt injection, invisible Unicode, curl|sh, download-and-run commands, hidden loaders, destructive commands, credential access, and data exfiltration, and lists files it did not inspect.",
       inputSchema: {
         id: z.string().describe("Skill ID or name to audit")
       }

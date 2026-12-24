@@ -482,7 +482,7 @@ export function auditSkillBundle(bundle: SkillFileBundle): AuditReport {
 
   const summary =
     findings.length === 0
-      ? `Clean: inspected ${inspectedFiles.length} file(s) with no security or trust findings.`
+      ? `No known warning signs in ${inspectedFiles.length} inspected file(s). This does not prove the skill is safe.`
       : `${riskLevel.toUpperCase()} risk (${score}/100): ${highCount} high, ${medCount} medium, ${lowCount} low finding(s) across ${inspectedFiles.length} file(s).`;
 
   return {
