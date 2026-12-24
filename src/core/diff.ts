@@ -1,11 +1,11 @@
 import fs from "node:fs/promises";
-import path from "node:path";
 import { createTwoFilesPatch } from "diff";
-import { getTargetSkillsDir, validateSkillName } from "./agents.js";
+import { assertRealSubpath, getTargetSkillsDir, validateSkillName } from "./agents.js";
 import { listSkillFiles } from "./sources/local.js";
 import type { AgentId, FileDiffEntry, RuntimeContext, SkillDiffResult, SkillScope } from "./types.js";
 
 const MAX_TEXT_PREVIEW_BYTES = 128 * 1024;
+const MAX_DIFF_FILE_BYTES = 2 * 1024 * 1024;
 
 function isBinary(buf: Buffer): boolean {
   const len = Math.min(buf.length, 4096);
@@ -15,11 +15,31 @@ function isBinary(buf: Buffer): boolean {
   return false;
 }
 
-async function readIfExists(filePath: string): Promise<Buffer | null> {
+async function readIfExists(rootDir: string | null, relPath: string): Promise<Buffer | null> {
+  if (!rootDir) return null;
   try {
-    return await fs.readFile(filePath);
+    const safePath = await assertRealSubpath(rootDir, relPath);
+    const st = await fs.lstat(safePath);
+    if (st.isSymbolicLink() || !st.isFile() || st.size > MAX_DIFF_FILE_BYTES) {
+      return null;
+    }
+    return await fs.readFile(safePath);
   } catch {
     return null;
+  }
+}
+
+async function resolveSafeExistingSkillDir(skillsRoot: string, skillName: string): Promise<string | null> {
+  try {
+    const safeDir = await assertRealSubpath(skillsRoot, skillName);
+    const st = await fs.lstat(safeDir);
+    if (st.isSymbolicLink() || !st.isDirectory()) return null;
+    return safeDir;
+  } catch (err: unknown) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+      return null;
+    }
+    throw err;
   }
 }
 
@@ -31,11 +51,11 @@ export async function diffSkillAcrossAgents(
   scope: SkillScope = "global"
 ): Promise<SkillDiffResult> {
   const safeName = validateSkillName(skillName);
-  const leftDir = path.join(getTargetSkillsDir(fromAgent, scope, ctx), safeName);
-  const rightDir = path.join(getTargetSkillsDir(toAgent, scope, ctx), safeName);
+  const leftDir = await resolveSafeExistingSkillDir(getTargetSkillsDir(fromAgent, scope, ctx), safeName);
+  const rightDir = await resolveSafeExistingSkillDir(getTargetSkillsDir(toAgent, scope, ctx), safeName);
 
-  const leftFiles = await listSkillFiles(leftDir);
-  const rightFiles = await listSkillFiles(rightDir);
+  const leftFiles = leftDir ? await listSkillFiles(leftDir) : [];
+  const rightFiles = rightDir ? await listSkillFiles(rightDir) : [];
 
   if (leftFiles.length === 0 && rightFiles.length === 0) {
     throw new Error(`Skill "${safeName}" is not installed in either ${fromAgent} or ${toAgent} (${scope} scope).`);
@@ -51,8 +71,8 @@ export async function diffSkillAcrossAgents(
   let identical = true;
 
   for (const rel of allFiles) {
-    const leftBuf = await readIfExists(path.join(leftDir, rel));
-    const rightBuf = await readIfExists(path.join(rightDir, rel));
+    const leftBuf = await readIfExists(leftDir, rel);
+    const rightBuf = await readIfExists(rightDir, rel);
 
     if (leftBuf && !rightBuf) {
       identical = false;

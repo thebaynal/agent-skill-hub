@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { getAgentPaths, slugifySkillName } from "../agents.js";
+import { assertRealSubpath, getAgentPaths, slugifySkillName } from "../agents.js";
 import { categorizeSkill } from "../categories.js";
 import { parseSkillMarkdown } from "../parser.js";
 import {
@@ -16,6 +16,8 @@ import {
 
 const IGNORED_DIRS = new Set([".git", "node_modules", "__pycache__", ".venv", "dist"]);
 const IGNORED_FILES = new Set([".DS_Store", "Thumbs.db"]);
+const MAX_LIST_DEPTH = 12;
+const MAX_LIST_FILES = 500;
 
 export function createEmptyInstalls(): SkillRecord["installs"] {
   const emptyScope = (): Record<AgentId, AgentInstallState> => ({
@@ -63,7 +65,26 @@ export function computeSyncStatus(installs: SkillRecord["installs"]): SyncStatus
   return allHashes.size > 1 ? "diverged" : "synced";
 }
 
-export async function listSkillFiles(skillDir: string, baseDir = skillDir): Promise<string[]> {
+export async function listSkillFiles(
+  skillDir: string,
+  baseDir = skillDir,
+  depth = 0,
+  counter: { count: number } = { count: 0 }
+): Promise<string[]> {
+  if (depth > MAX_LIST_DEPTH || counter.count >= MAX_LIST_FILES) {
+    return [];
+  }
+
+  // Never follow a symlinked skill root or subdirectory
+  try {
+    const dirStat = await fs.lstat(skillDir);
+    if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) {
+      return [];
+    }
+  } catch {
+    return [];
+  }
+
   const results: string[] = [];
   let entries;
   try {
@@ -73,24 +94,19 @@ export async function listSkillFiles(skillDir: string, baseDir = skillDir): Prom
   }
 
   for (const entry of entries) {
+    if (counter.count >= MAX_LIST_FILES) break;
+    // Skip all symbolic links to prevent arbitrary host file reads and symlink-loop DoS
+    if (entry.isSymbolicLink()) continue;
+
     if (entry.isDirectory()) {
       if (IGNORED_DIRS.has(entry.name)) continue;
-      const sub = await listSkillFiles(path.join(skillDir, entry.name), baseDir);
+      const sub = await listSkillFiles(path.join(skillDir, entry.name), baseDir, depth + 1, counter);
       results.push(...sub);
-    } else if (entry.isFile() || entry.isSymbolicLink()) {
+    } else if (entry.isFile()) {
       if (IGNORED_FILES.has(entry.name)) continue;
       const fullPath = path.join(skillDir, entry.name);
-      try {
-        const stat = await fs.stat(fullPath);
-        if (stat.isFile()) {
-          results.push(path.relative(baseDir, fullPath).replace(/\\/g, "/"));
-        } else if (stat.isDirectory() && !IGNORED_DIRS.has(entry.name)) {
-          const sub = await listSkillFiles(fullPath, baseDir);
-          results.push(...sub);
-        }
-      } catch {
-        // skip broken symlink
-      }
+      results.push(path.relative(baseDir, fullPath).replace(/\\/g, "/"));
+      counter.count++;
     }
   }
 
@@ -103,7 +119,8 @@ export async function hashSkillDirectory(skillDir: string, files?: string[]): Pr
   for (const rel of fileList) {
     hash.update(`FILE:${rel}\n`);
     try {
-      const buf = await fs.readFile(path.join(skillDir, rel));
+      const safePath = await assertRealSubpath(skillDir, rel);
+      const buf = await fs.readFile(safePath);
       if (rel.endsWith(".md") || rel.endsWith(".txt") || rel.endsWith(".json")) {
         hash.update(buf.toString("utf-8").replace(/\r\n/g, "\n"));
       } else {
@@ -111,7 +128,7 @@ export async function hashSkillDirectory(skillDir: string, files?: string[]): Pr
       }
       hash.update("\n");
     } catch {
-      // ignore unreadable file
+      // ignore unreadable or symlinked file
     }
   }
   return hash.digest("hex").slice(0, 16);
@@ -143,19 +160,13 @@ async function scanSkillsRoot(
 
   for (const entry of entries) {
     if (entry.name.startsWith(".")) continue;
+    // Do not follow symbolic links when scanning skill directories
+    if (entry.isSymbolicLink() || !entry.isDirectory()) continue;
     const candidateDir = path.join(rootDir, entry.name);
-    let isDir = entry.isDirectory();
-    if (!isDir && entry.isSymbolicLink()) {
-      try {
-        isDir = (await fs.stat(candidateDir)).isDirectory();
-      } catch {
-        continue;
-      }
-    }
-    if (!isDir) continue;
     const skillMdPath = path.join(candidateDir, "SKILL.md");
     try {
-      await fs.access(skillMdPath);
+      const skillMdStat = await fs.lstat(skillMdPath);
+      if (skillMdStat.isSymbolicLink() || !skillMdStat.isFile()) continue;
       found.push({
         agent,
         scope,
@@ -199,17 +210,21 @@ async function scanAntigravityPluginSkills(pluginsRoot: string): Promise<Discove
 export async function scanLocalSkills(ctx: RuntimeContext): Promise<SkillRecord[]> {
   const discovered: DiscoveredLocalSkill[] = [];
 
+  // Scan all global skill directories before workspace directories so untrusted workspace skills
+  // cannot take precedence over global installs as the primary sourcePath.
   for (const agent of ALL_AGENTS) {
     const paths = getAgentPaths(agent, ctx);
     discovered.push(...(await scanSkillsRoot(paths.globalSkillsDir, agent, "global", false)));
-    discovered.push(...(await scanSkillsRoot(paths.workspaceSkillsDir, agent, "workspace", false)));
-
-    for (const extraWs of paths.extraWorkspaceReadOnlyDirs) {
-      discovered.push(...(await scanSkillsRoot(extraWs, agent, "workspace", true, "shared-workspace")));
-    }
-
     for (const pluginsRoot of paths.extraGlobalReadOnlyGlobs) {
       discovered.push(...(await scanAntigravityPluginSkills(pluginsRoot)));
+    }
+  }
+
+  for (const agent of ALL_AGENTS) {
+    const paths = getAgentPaths(agent, ctx);
+    discovered.push(...(await scanSkillsRoot(paths.workspaceSkillsDir, agent, "workspace", false)));
+    for (const extraWs of paths.extraWorkspaceReadOnlyDirs) {
+      discovered.push(...(await scanSkillsRoot(extraWs, agent, "workspace", true, "shared-workspace")));
     }
   }
 

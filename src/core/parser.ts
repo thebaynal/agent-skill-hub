@@ -2,6 +2,21 @@ import matter from "gray-matter";
 import { isValidSkillName, slugifySkillName } from "./agents.js";
 import type { SkillFrontmatter } from "./types.js";
 
+/**
+ * Restrict gray-matter to safe YAML parsing only.
+ * Disables gray-matter's default `js` / `javascript` engines which call `eval()` on untrusted input.
+ */
+const SAFE_MATTER_OPTIONS = {
+  engines: {
+    js: () => {
+      throw new Error("JavaScript frontmatter engine is disabled for security.");
+    },
+    javascript: () => {
+      throw new Error("JavaScript frontmatter engine is disabled for security.");
+    }
+  }
+};
+
 export interface ParsedSkillDocument {
   frontmatter: SkillFrontmatter;
   body: string;
@@ -118,7 +133,7 @@ export function parseSkillMarkdown(
   let body = raw;
 
   try {
-    const parsed = matter(raw);
+    const parsed = matter(raw, SAFE_MATTER_OPTIONS);
     data = (parsed.data && typeof parsed.data === "object" ? parsed.data : {}) as Record<string, unknown>;
     body = parsed.content.trim();
   } catch {
@@ -132,6 +147,17 @@ export function parseSkillMarkdown(
       ? data.description.trim().replace(/\s+/g, " ")
       : extractFirstParagraph(body);
 
+  const rawAllowedTools = data["allowed-tools"];
+  const normalizedAllowedTools =
+    typeof rawAllowedTools === "string" && rawAllowedTools.trim()
+      ? rawAllowedTools.trim()
+      : Array.isArray(rawAllowedTools)
+        ? rawAllowedTools
+            .filter((item): item is string => typeof item === "string" && Boolean(item.trim()))
+            .map((item) => item.trim())
+            .join(" ")
+        : "";
+
   const frontmatter: SkillFrontmatter = {
     name,
     description,
@@ -139,9 +165,7 @@ export function parseSkillMarkdown(
     ...(typeof data.compatibility === "string" && data.compatibility.trim()
       ? { compatibility: data.compatibility.trim() }
       : {}),
-    ...(typeof data["allowed-tools"] === "string" && data["allowed-tools"].trim()
-      ? { allowedTools: data["allowed-tools"].trim() }
-      : {}),
+    ...(normalizedAllowedTools ? { allowedTools: normalizedAllowedTools } : {}),
     ...(data.metadata && typeof data.metadata === "object"
       ? { metadata: data.metadata as Record<string, unknown> }
       : {})
@@ -161,7 +185,7 @@ export function ensureValidFrontmatter(raw: string, skillName: string): string {
   let existingData: Record<string, unknown> = {};
   let body = parsed.body;
   try {
-    const fm = matter(raw);
+    const fm = matter(raw, SAFE_MATTER_OPTIONS);
     if (fm.data && typeof fm.data === "object") {
       existingData = { ...(fm.data as Record<string, unknown>) };
     }
@@ -179,7 +203,12 @@ export function ensureValidFrontmatter(raw: string, skillName: string): string {
         : parsed.frontmatter.description
   };
 
-  return matter.stringify(body.endsWith("\n") ? body : `${body}\n`, normalizedData);
+  // Pass an object `{ content }` so gray-matter never re-parses the body for frontmatter engines
+  return matter.stringify(
+    { content: body.endsWith("\n") ? body : `${body}\n` },
+    normalizedData,
+    SAFE_MATTER_OPTIONS
+  );
 }
 
 export function validateSkillMarkdown(raw: string, expectedName?: string): SkillValidationResult {
@@ -194,7 +223,7 @@ export function validateSkillMarkdown(raw: string, expectedName?: string): Skill
   let data: Record<string, unknown> = {};
   let body = raw;
   try {
-    const parsed = matter(raw);
+    const parsed = matter(raw, SAFE_MATTER_OPTIONS);
     data = (parsed.data && typeof parsed.data === "object" ? parsed.data : {}) as Record<string, unknown>;
     body = parsed.content.trim();
   } catch (err) {

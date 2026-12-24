@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { z } from "zod";
+import { validateGitBranch, validateGitRepoUrl } from "../core/config.js";
 import { SkillSearchService } from "../core/service.js";
 import type { AgentId, SkillCategory, SkillScope, SyncStatus } from "../core/types.js";
 
@@ -25,11 +26,44 @@ const MIME_TYPES: Record<string, string> = {
   ".woff2": "font/woff2"
 };
 
-function isLocalOrigin(value: string | undefined): boolean {
-  if (!value) return true;
+const HTML_SECURITY_HEADERS: Record<string, string> = {
+  "X-Frame-Options": "DENY",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+  "Content-Security-Policy": [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' data:",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "frame-ancestors 'none'"
+  ].join("; ")
+};
+
+function isLoopbackHost(hostname: string): boolean {
+  const lower = hostname.toLowerCase();
+  return lower === "127.0.0.1" || lower === "localhost" || lower === "[::1]" || lower === "::1";
+}
+
+function isLocalOrigin(value: string, requestHost: string | undefined, requestUrl: string): boolean {
   try {
     const parsed = new URL(value);
-    return parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost" || parsed.hostname === "[::1]";
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+    if (!isLoopbackHost(parsed.hostname)) return false;
+
+    const targetHost = requestHost?.trim() || new URL(requestUrl).host;
+    if (targetHost) {
+      const targetUrl = new URL(`http://${targetHost}`);
+      const originPort = parsed.port || (parsed.protocol === "https:" ? "443" : "80");
+      const targetPort = targetUrl.port || "80";
+      if (originPort !== targetPort) {
+        return false;
+      }
+    }
+    return true;
   } catch {
     return false;
   }
@@ -37,26 +71,45 @@ function isLocalOrigin(value: string | undefined): boolean {
 
 function isLocalHostHeader(value: string | undefined): boolean {
   if (!value) return true;
-  const hostOnly = value.replace(/:\d+$/, "").toLowerCase();
-  return hostOnly === "127.0.0.1" || hostOnly === "localhost" || hostOnly === "[::1]";
+  try {
+    const parsed = new URL(`http://${value.trim()}`);
+    return isLoopbackHost(parsed.hostname);
+  } catch {
+    return false;
+  }
 }
 
 export function createApiApp(service: SkillSearchService): Hono {
   const app = new Hono();
 
-  // Loopback CSRF / DNS-rebinding protection for mutating endpoints
+  // Loopback CSRF, cross-port, and DNS-rebinding protection
   app.use("/api/*", async (c, next) => {
     const method = c.req.method.toUpperCase();
     const host = c.req.header("host");
     if (!isLocalHostHeader(host)) {
       return c.json({ error: "Forbidden host header" }, 403);
     }
+
+    const secFetchSite = c.req.header("sec-fetch-site")?.toLowerCase();
+    if (secFetchSite === "cross-site") {
+      return c.json({ error: "Cross-site API request rejected" }, 403);
+    }
+
+    const origin = c.req.header("origin");
+    if (origin && !isLocalOrigin(origin, host, c.req.url)) {
+      return c.json({ error: "Cross-origin or cross-port request rejected" }, 403);
+    }
+
     if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
-      const origin = c.req.header("origin");
-      if (origin && !isLocalOrigin(origin)) {
+      if (secFetchSite && secFetchSite !== "same-origin" && secFetchSite !== "none") {
         return c.json({ error: "Cross-origin mutation rejected" }, 403);
       }
+      const contentType = c.req.header("content-type")?.toLowerCase() ?? "";
+      if (!contentType.startsWith("application/json")) {
+        return c.json({ error: "Mutations require Content-Type: application/json" }, 415);
+      }
     }
+
     await next();
   });
 
@@ -307,7 +360,14 @@ export function createApiApp(service: SkillSearchService): Hono {
     const parsed = schema.safeParse(await c.req.json().catch(() => ({})));
     if (!parsed.success) return c.json({ error: "Provide { url, name?, branch? }" }, 400);
     try {
-      const config = await service.addGitRepo(parsed.data);
+      // HTTP API strictly requires remote Git URLs (no local paths or option flags)
+      const safeUrl = validateGitRepoUrl(parsed.data.url, { allowLocalPath: false });
+      const safeBranch = parsed.data.branch?.trim() ? validateGitBranch(parsed.data.branch) : undefined;
+      const config = await service.addGitRepo({
+        name: parsed.data.name,
+        url: safeUrl,
+        ...(safeBranch ? { branch: safeBranch } : {})
+      });
       return c.json(config);
     } catch (err) {
       return c.json({ error: err instanceof Error ? err.message : String(err) }, 400);
@@ -368,16 +428,18 @@ export function createApiApp(service: SkillSearchService): Hono {
     const safeRel = reqPath.replace(/^\/+/, "");
     const candidate = path.resolve(WEB_DIST_DIR, safeRel);
 
-    if (candidate.startsWith(WEB_DIST_DIR)) {
+    if (candidate === WEB_DIST_DIR || candidate.startsWith(WEB_DIST_DIR + path.sep)) {
       try {
         const stat = await fs.stat(candidate);
         if (stat.isFile()) {
           const buf = await fs.readFile(candidate);
           const ext = path.extname(candidate).toLowerCase();
-          return new Response(buf, {
-            status: 200,
-            headers: { "Content-Type": MIME_TYPES[ext] ?? "application/octet-stream" }
-          });
+          const headers: Record<string, string> = {
+            "Content-Type": MIME_TYPES[ext] ?? "application/octet-stream",
+            "X-Content-Type-Options": "nosniff",
+            ...(ext === ".html" ? HTML_SECURITY_HEADERS : {})
+          };
+          return new Response(buf, { status: 200, headers });
         }
       } catch {
         // SPA fallback below
@@ -386,7 +448,7 @@ export function createApiApp(service: SkillSearchService): Hono {
 
     try {
       const indexHtml = await fs.readFile(path.join(WEB_DIST_DIR, "index.html"), "utf-8");
-      return c.html(indexHtml);
+      return c.html(indexHtml, 200, HTML_SECURITY_HEADERS);
     } catch {
       return c.text(
         "Web UI assets not built yet. Run `npm run build` first, or run `npm run dev:web` for Vite dev mode.",

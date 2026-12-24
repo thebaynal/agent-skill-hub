@@ -44,6 +44,40 @@ function escapeHtml(text: string): string {
     .replace(/"/g, "&quot;");
 }
 
+const SAFE_LINK_CLASS =
+  "text-accent-deep underline decoration-rule-2 underline-offset-2 hover:decoration-accent";
+
+const ALLOWED_HTML_TAGS = new Set([
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "P",
+  "BR",
+  "HR",
+  "UL",
+  "OL",
+  "LI",
+  "BLOCKQUOTE",
+  "PRE",
+  "CODE",
+  "STRONG",
+  "B",
+  "EM",
+  "I",
+  "DEL",
+  "S",
+  "A",
+  "TABLE",
+  "THEAD",
+  "TBODY",
+  "TR",
+  "TH",
+  "TD"
+]);
+
 const safeMarked = new Marked({
   gfm: true,
   breaks: false,
@@ -54,10 +88,78 @@ const safeMarked = new Marked({
     link({ href, title, text }) {
       const safeHref = href && /^https?:\/\//i.test(href) ? escapeHtml(href) : "#";
       const titleAttr = title ? ` title="${escapeHtml(title)}"` : "";
-      return `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="text-accent-deep underline decoration-rule-2 underline-offset-2 hover:decoration-accent"${titleAttr}>${text}</a>`;
+      return `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="${SAFE_LINK_CLASS}"${titleAttr}>${escapeHtml(text ?? "")}</a>`;
+    },
+    image({ title, text }) {
+      const alt = escapeHtml(text || title || "image");
+      return `[Image: ${alt}]`;
     }
   }
 });
+
+/**
+ * DOM-based allowlist HTML sanitizer so no marked renderer quirk (such as inRawBlock,
+ * nested tags, or attribute breakout) can inject executable HTML or event handlers.
+ */
+function sanitizePreviewHtml(dirtyHtml: string): string {
+  if (typeof DOMParser === "undefined") {
+    return escapeHtml(dirtyHtml);
+  }
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(dirtyHtml, "text/html");
+  const cleanDoc = document.implementation.createHTMLDocument("");
+
+  function sanitizeNode(node: Node): Node | null {
+    if (node.nodeType === Node.TEXT_NODE) {
+      return cleanDoc.createTextNode(node.textContent ?? "");
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) {
+      return null;
+    }
+
+    const el = node as Element;
+    const tag = el.tagName.toUpperCase();
+    if (!ALLOWED_HTML_TAGS.has(tag)) {
+      // Drop dangerous/active elements completely (script, style, iframe, svg, math, img, object, etc.)
+      if (tag === "SCRIPT" || tag === "STYLE" || tag === "IFRAME" || tag === "OBJECT" || tag === "EMBED" || tag === "SVG" || tag === "MATH") {
+        return null;
+      }
+      // For benign unknown wrappers, preserve text children safely
+      const frag = cleanDoc.createDocumentFragment();
+      for (const child of Array.from(el.childNodes)) {
+        const cleanChild = sanitizeNode(child);
+        if (cleanChild) frag.appendChild(cleanChild);
+      }
+      return frag;
+    }
+
+    const cleanEl = cleanDoc.createElement(tag.toLowerCase());
+
+    if (tag === "A") {
+      const rawHref = el.getAttribute("href") ?? "";
+      const safeHref = /^https?:\/\//i.test(rawHref.trim()) ? rawHref.trim() : "#";
+      cleanEl.setAttribute("href", safeHref);
+      cleanEl.setAttribute("target", "_blank");
+      cleanEl.setAttribute("rel", "noopener noreferrer");
+      cleanEl.setAttribute("class", SAFE_LINK_CLASS);
+      const rawTitle = el.getAttribute("title");
+      if (rawTitle) cleanEl.setAttribute("title", rawTitle);
+    }
+
+    for (const child of Array.from(el.childNodes)) {
+      const cleanChild = sanitizeNode(child);
+      if (cleanChild) cleanEl.appendChild(cleanChild);
+    }
+    return cleanEl;
+  }
+
+  const container = cleanDoc.createElement("div");
+  for (const child of Array.from(doc.body.childNodes)) {
+    const cleanChild = sanitizeNode(child);
+    if (cleanChild) container.appendChild(cleanChild);
+  }
+  return container.innerHTML;
+}
 
 function stripFrontmatter(md: string): string {
   return md.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "");
@@ -173,7 +275,7 @@ export function SkillDetailDrawer({
 
   const renderedHtml = useMemo(() => {
     const body = stripFrontmatter(markdown);
-    return String(safeMarked.parse(body || "_No instructions body._"));
+    return sanitizePreviewHtml(String(safeMarked.parse(body || "_No instructions body._")));
   }, [markdown]);
 
   const installedGlobalAgents = ALL_AGENTS.filter((a) => skill.installs.global[a].installed);
